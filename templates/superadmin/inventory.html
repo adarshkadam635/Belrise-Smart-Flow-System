@@ -1,0 +1,85 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Inventory{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Inventory</div></div>
+
+<div class="tabs">
+  <a class="tab {% if tab == 'raw' %}active{% endif %}" href="?tab=raw">Raw Materials</a>
+  <a class="tab {% if tab == 'wip' %}active{% endif %}" href="?tab=wip">WIP</a>
+  <a class="tab {% if tab == 'fg' %}active{% endif %}" href="?tab=fg">Finished Goods</a>
+  <a class="tab {% if tab == 'movements' %}active{% endif %}" href="?tab=movements">Stock Movements</a>
+  <a class="tab {% if tab == 'batches' %}active{% endif %}" href="?tab=batches">Batch / Lot</a>
+</div>
+
+{% if tab == 'raw' %}
+<div class="grid grid-4 mb-14">
+  {% include "partials/_kpi.html" with label="Materials" value=levels.total icon_name="layers" tone="blue" %}
+  {% include "partials/_kpi.html" with label="In Stock" value=levels.in_stock icon_name="check-circle" tone="green" %}
+  {% include "partials/_kpi.html" with label="Low Stock" value=levels.low_stock icon_name="alert-triangle" tone="amber" %}
+  {% include "partials/_kpi.html" with label="Out of Stock" value=levels.out_of_stock icon_name="x-circle" tone="red" %}
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="table-wrap"><table class="data">
+  {% if tab == 'wip' %}
+    <thead><tr><th>Production ID</th><th>Product</th><th>Process</th><th class="num">Input</th>
+      <th class="num">Good</th><th class="num">Pending</th><th>Machine</th><th>Status</th></tr></thead>
+    <tbody>{% for p in page_obj %}
+      <tr><td class="mono t-strong">{{ p.production_id }}</td><td>{{ p.production_order.product.name }}</td>
+        <td>{{ p.process.name }}</td><td class="num">{{ p.input_quantity }}</td>
+        <td class="num">{{ p.good_quantity }}</td><td class="num">{{ p.pending_quantity }}</td>
+        <td class="mono">{{ p.machine.machine_id|dash }}</td><td>{% badge p.status p.get_status_display %}</td></tr>
+    {% empty %}<tr><td colspan="8"><div class="empty">No work in progress.</div></td></tr>{% endfor %}</tbody>
+
+  {% elif tab == 'fg' %}
+    <thead><tr><th>Production ID</th><th>Product</th><th class="num">Finished Qty</th><th class="num">Available</th>
+      <th class="num">Allocated</th><th class="num">Dispatched</th><th>Batch / Lot</th><th>Location</th><th>Status</th></tr></thead>
+    <tbody>{% for f in page_obj %}
+      <tr><td class="mono t-strong">{{ f.production_id }}</td><td>{{ f.product.name }}</td>
+        <td class="num">{{ f.finished_quantity }}</td><td class="num">{{ f.available_quantity }}</td>
+        <td class="num">{{ f.allocated_quantity }}</td><td class="num">{{ f.dispatched_quantity }}</td>
+        <td>{{ f.batch_label }}</td><td>{{ f.location.code|dash }}</td>
+        <td>{% badge f.status f.status_label %}</td></tr>
+    {% empty %}<tr><td colspan="9"><div class="empty">No finished goods.</div></td></tr>{% endfor %}</tbody>
+
+  {% elif tab == 'movements' %}
+    <thead><tr><th>Date</th><th>Type</th><th>Material / Product</th><th class="num">Quantity</th>
+      <th>Batch</th><th>Production ID</th><th>Reference</th><th>Note</th></tr></thead>
+    <tbody>{% for m in page_obj %}
+      <tr><td>{{ m.movement_date|date:"d/m/Y" }}</td><td>{% badge m.movement_type m.get_movement_type_display %}</td>
+        <td>{{ m.target_label }}</td>
+        <td class="num">{{ m.quantity|floatformat:"-3" }}</td><td>{{ m.batch.lot_number|dash }}</td>
+        <td class="mono">{{ m.production_order.production_id|dash }}</td>
+        <td>{{ m.reference|dash }}</td><td class="t-xs">{{ m.note|dash }}</td></tr>
+    {% empty %}<tr><td colspan="8"><div class="empty">No stock movements.</div></td></tr>{% endfor %}</tbody>
+
+  {% elif tab == 'batches' %}
+    <thead><tr><th>Lot Number</th><th>Material / Product</th><th class="num">Quantity</th><th>Supplier</th>
+      <th>Receipt Date</th><th>Expiry Date</th><th>Production ID</th></tr></thead>
+    <tbody>{% for b in page_obj %}
+      <tr><td class="mono t-strong">{{ b.lot_number }}</td>
+        <td>{{ b.target_label }}</td>
+        <td class="num">{{ b.quantity|floatformat:"-3" }}</td><td>{{ b.supplier.name|default:"&ndash;" }}</td>
+        <td>{{ b.receipt_date|date:"d/m/Y" }}</td>
+        <td {% if b.is_expired %}style="color:var(--bad-fg);font-weight:650"{% endif %}>{{ b.expiry_date|date:"d/m/Y"|dash }}</td>
+        <td class="mono">{{ b.production_order.production_id|dash }}</td></tr>
+    {% empty %}<tr><td colspan="7"><div class="empty">No batches recorded.</div></td></tr>{% endfor %}</tbody>
+
+  {% else %}
+    <thead><tr><th>Material Code</th><th>Material Name</th><th>Type</th><th>UOM</th>
+      <th class="num">Current Stock</th><th class="num">Minimum Stock</th><th>Supplier</th><th>Status</th></tr></thead>
+    <tbody>{% for m in page_obj %}
+      <tr><td class="mono t-strong">{{ m.material_code }}</td><td>{{ m.name }}</td>
+        <td>{{ m.get_material_type_display }}</td><td>{{ m.uom }}</td>
+        <td class="num">{{ m.current_stock|floatformat:"-3" }}</td>
+        <td class="num">{{ m.minimum_stock|floatformat:"-3" }}</td>
+        <td>{{ m.supplier.name|default:"&ndash;" }}</td>
+        <td>{% badge m.stock_status m.stock_status_label %}</td></tr>
+    {% empty %}<tr><td colspan="8"><div class="empty">No materials.</div></td></tr>{% endfor %}</tbody>
+  {% endif %}
+  </table></div>
+  {% include "partials/_pagination.html" %}
+</div>
+{% endblock %}

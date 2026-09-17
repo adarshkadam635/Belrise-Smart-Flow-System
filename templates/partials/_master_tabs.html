@@ -1,0 +1,7 @@
+{% if master_tabs %}
+<div class="tabs">
+  {% for t in master_tabs %}
+    <a class="tab {% if t.active %}active{% endif %}" href="{{ t.url }}">{{ t.label }}</a>
+  {% endfor %}
+</div>
+{% endif %}

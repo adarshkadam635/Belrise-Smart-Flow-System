@@ -1,0 +1,12 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block thead %}<th class="num">Seq</th><th>Process</th><th>Code</th><th>Supervisor</th>
+<th class="num">Machines</th><th class="num">Operations</th><th>Status</th>{% endblock %}
+{% block tbody %}
+{% for p in processes %}
+<tr {% if p.pk == process.pk %}style="background:#F0FDF4"{% endif %}>
+  <td class="num">{{ p.sequence }}</td><td class="t-strong">{{ p.name }}</td><td class="mono">{{ p.code }}</td>
+  <td>{{ p.supervisor_label }}</td><td class="num">{{ p.machine_count }}</td>
+  <td class="num">{{ p.operation_count }}</td><td>{% badge p.status_label %}</td>
+</tr>
+{% endfor %}
+{% endblock %}

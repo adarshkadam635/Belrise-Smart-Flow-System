@@ -1,0 +1,28 @@
+{% extends "operator/base.html" %}{% load icons %}
+{% block title %}Production Updated{% endblock %}
+{% block content %}
+<div class="modal-backdrop" style="position:static;background:transparent;padding:20px 0">
+  <div class="modal">
+    <div class="ok-ico">{% icon "check" 30 %}</div>
+    <h3>Production Updated Successfully!</h3>
+    <dl class="kv" style="text-align:left;grid-template-columns:130px 1fr">
+      <dt>Production ID</dt><dd class="mono">{{ order.production_id }}</dd>
+      <dt>Sub Part</dt><dd class="mono">{{ component.part_number }} ({{ component.name }})</dd>
+      <dt>Operation</dt><dd>{{ process.name }}</dd>
+      {% if count %}
+        <dt>Good Count</dt><dd>{{ count.good_quantity }}</dd>
+        <dt>Input</dt><dd>{{ count.input_quantity }}</dd>
+        <dt>Rework / Reject</dt><dd>{{ count.rework_quantity }} / {{ count.reject_quantity }}</dd>
+        <dt>Updated By</dt><dd>{{ count.operator.full_name|default:user.full_name }}</dd>
+        <dt>Time</dt><dd>{{ count.created_at|date:"d M Y, h:i A" }}</dd>
+      {% endif %}
+    </dl>
+    <div class="row mt-14">
+      <a class="btn btn-primary" style="flex:1"
+         href="{% url 'portal:op_counter' order.production_id component.part_number process.slug %}">Continue Production</a>
+      <a class="btn" style="flex:1"
+         href="{% url 'portal:op_operations' order.production_id component.part_number %}">Back to Operations</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

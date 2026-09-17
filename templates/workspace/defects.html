@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}{{ defect_label }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div class="page-title">{{ defect_label }}</div>
+  <div class="row"><a class="btn btn-primary btn-sm" href="/django-admin/quality/defect/add/">{% icon "plus" 14 %} New Defect</a></div>
+</div>
+
+<div class="card mb-14">
+  <div class="card-head">{% icon "database" 16 %}<h3>{{ process.name }} Defect Catalogue</h3></div>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Defect Code</th><th>Defect Name</th><th>Category</th><th>Severity</th><th>Status</th></tr></thead>
+    <tbody>{% for d in catalogue %}
+      <tr><td class="mono t-strong">{{ d.code }}</td><td>{{ d.name }}</td><td>{{ d.category|dash }}</td>
+        <td>{% badge d.severity d.get_severity_display %}</td><td>{% badge d.default_status d.get_default_status_display %}</td></tr>
+    {% empty %}<tr><td colspan="5"><div class="empty">No defect types configured for {{ process.name }}.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="card-foot t-xs t-muted">Defect types are configurable master data &mdash; they are never hardcoded in the UI.</div>
+</div>
+
+<div class="card">
+  <div class="card-head">{% icon "bug" 16 %}<h3>Recorded Occurrences</h3></div>
+  <form class="filters" method="get" style="padding:13px 16px 0">
+    <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+      <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search production ID..."></div>
+    <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+  </form>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Defect</th><th>Production ID</th><th class="num">Qty</th><th>Severity</th><th>Detected On</th><th>Status</th></tr></thead>
+    <tbody>{% for d in page_obj %}
+      <tr><td class="t-strong">{{ d.code }} &ndash; {{ d.name }}</td>
+        <td class="mono">{{ d.production_order.production_id|dash }}</td><td class="num">{{ d.quantity }}</td>
+        <td>{% badge d.severity d.get_severity_display %}</td><td>{{ d.detected_on|date:"d/m/Y" }}</td>
+        <td>{% badge d.status d.get_status_display %}</td></tr>
+    {% empty %}<tr><td colspan="6"><div class="empty">No defects recorded.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/_pagination.html" %}
+</div>
+{% endblock %}

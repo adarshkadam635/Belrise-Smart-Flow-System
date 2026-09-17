@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% load icons budve humanize %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div>
+    <div class="page-title">{% block head_title %}{{ page_title }}{% endblock %}</div>
+    {% block head_sub %}{% endblock %}
+  </div>
+  <div class="row">{% block actions %}{% endblock %}</div>
+</div>
+{% block tabs %}{% include "partials/_master_tabs.html" %}{% endblock %}
+{% block summary %}{% endblock %}
+<div class="card">
+  {% block filters %}{% endblock %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr>{% block thead %}{% endblock %}</tr></thead>
+      <tbody>
+        {% block tbody %}{% endblock %}
+      </tbody>
+    </table>
+  </div>
+  {% include "partials/_pagination.html" %}
+</div>
+{% block after %}{% endblock %}
+{% endblock %}

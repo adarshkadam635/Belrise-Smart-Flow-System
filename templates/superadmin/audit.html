@@ -1,0 +1,41 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}{% endblock %}
+{% block actions %}<a class="btn btn-sm" href="?export=csv">{% icon "download" 14 %} Export CSV</a>{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search object, Production ID, reason..."></div>
+  <select name="action" onchange="this.form.submit()"><option value="">All Actions</option>
+    {% for v, l in actions %}<option value="{{ v }}" {% if request.GET.action == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select name="module" onchange="this.form.submit()"><option value="">All Modules</option>
+    {% for m in modules %}<option value="{{ m }}" {% if request.GET.module == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+  <input type="date" name="from" value="{{ request.GET.from|default:'' }}">
+  <input type="date" name="to" value="{{ request.GET.to|default:'' }}">
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th>Timestamp</th><th>User</th><th>Role</th><th>IP</th><th>Action</th><th>Module</th>
+<th>Object</th><th>Production ID</th><th>Old &rarr; New</th><th>Reason</th>
+{% endblock %}
+{% block tbody %}
+{% for a in page_obj %}
+<tr>
+  <td class="t-xs">{{ a.timestamp|date:"d/m/Y H:i:s" }}</td>
+  <td>{{ a.user_display }}</td>
+  <td class="t-xs">{{ a.role|dash }}</td>
+  <td class="mono t-xs">{{ a.ip_address|dash }}</td>
+  <td>{% badge a.action a.get_action_display %}</td>
+  <td class="t-xs">{{ a.module }}</td>
+  <td class="t-xs">{{ a.object_label|dash }}</td>
+  <td class="mono t-xs">{{ a.production_id|dash }}</td>
+  <td class="t-xs t-muted">
+    {% if a.old_value %}{{ a.old_value }}{% endif %}
+    {% if a.old_value and a.new_value %} &rarr; {% endif %}
+    {% if a.new_value %}{{ a.new_value }}{% endif %}
+    {% if not a.old_value and not a.new_value %}&ndash;{% endif %}
+  </td>
+  <td class="t-xs">{{ a.reason|dash }}</td>
+</tr>
+{% empty %}<tr><td colspan="10"><div class="empty">No audit entries for these filters.</div></td></tr>{% endfor %}
+{% endblock %}

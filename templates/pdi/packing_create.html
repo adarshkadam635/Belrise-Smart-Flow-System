@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% load icons %}
+{% block title %}Create Packing Order{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Create Packing Order</div></div>
+<div class="card" style="max-width:640px">
+  <div class="card-head">{% icon "package" 16 %}<h3>New Packing Order</h3></div>
+  <div class="card-body">
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="field"><label for="production_id">Production ID (PDI approved) *</label>
+        <select id="production_id" name="production_id" required>
+          <option value="">Select an approved PDI</option>
+          {% for p in approved %}
+            <option value="{{ p.production_order.production_id }}">{{ p.production_order.production_id }} &mdash; {{ p.product.name }} ({{ p.quantity }})</option>
+          {% endfor %}
+        </select></div>
+      <div class="grid grid-2">
+        <div class="field"><label for="quantity">Quantity *</label><input type="number" id="quantity" name="quantity" min="1" required></div>
+        <div class="field"><label for="units_per_package">Units per Package</label><input type="number" id="units_per_package" name="units_per_package" min="1" value="50"></div>
+      </div>
+      <div class="field"><label for="package_type">Package Type</label>
+        <select id="package_type" name="package_type">
+          <option>Carton Box</option><option>Wooden Pallet</option><option>Crate</option><option>Bundle</option>
+        </select></div>
+      <div class="hint-box mb-14">Packages and their barcode/QR labels are generated automatically.
+        Packing cannot start without an approved PDI &mdash; this is enforced server-side.</div>
+      <div class="row end"><a class="btn" href="{% url 'portal:packing_orders' %}">Cancel</a>
+        <button class="btn btn-primary" type="submit">Create &amp; Generate Labels</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

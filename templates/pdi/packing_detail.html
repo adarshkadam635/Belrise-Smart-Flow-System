@@ -1,0 +1,59 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}{{ packing.packing_id }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div><div class="row"><span class="page-title">Packing Details &mdash; {{ packing.packing_id }}</span>{% badge packing.status packing.get_status_display %}</div>
+    <div class="page-sub">{{ packing.production_id }} &middot; {{ packing.product.name }}</div></div>
+  <div class="row"><a class="btn btn-sm no-print" href="javascript:window.print()">{% icon "printer" 14 %} Print Labels</a></div>
+</div>
+
+<div class="grid grid-1-2">
+  <div class="card">
+    <div class="card-head">{% icon "info" 16 %}<h3>Packing Details</h3></div>
+    <div class="card-body"><dl class="kv">
+      <dt>Packing ID</dt><dd class="mono">{{ packing.packing_id }}</dd>
+      <dt>Production ID</dt><dd class="mono">{{ packing.production_id }}</dd>
+      <dt>Product</dt><dd>{{ packing.product.name }}</dd>
+      <dt>Total Quantity</dt><dd>{{ packing.package_quantity }}</dd>
+      <dt>Package Type</dt><dd>{{ packing.package_type }}</dd>
+      <dt>Units / Package</dt><dd>{{ packing.units_per_package }}</dd>
+      <dt>Packed Units</dt><dd>{{ packing.packed_units }}</dd>
+      <dt>Status</dt><dd>{% badge packing.status packing.get_status_display %}</dd>
+    </dl>
+      <div class="row mt-14 no-print">
+        <form method="post">{% csrf_token %}
+          <button class="btn btn-sm" name="action" value="generate" type="submit">{% icon "refresh-cw" 13 %} Regenerate Labels</button></form>
+        <form method="post">{% csrf_token %}
+          <button class="btn btn-primary btn-sm" name="action" value="complete" type="submit">{% icon "check" 13 %} Complete Packing</button></form>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "boxes" 16 %}<h3>Package Details</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th class="num">#</th><th>Package No.</th><th class="num">Qty</th><th>Label / QR</th><th>Status</th><th class="no-print"></th></tr></thead>
+      <tbody>{% for p in packages %}
+        <tr>
+          <td class="num">{{ p.obj.sequence }}</td>
+          <td class="mono t-strong">{{ p.obj.package_no }}</td>
+          <td class="num">{{ p.obj.quantity }}</td>
+          <td><div class="row" style="gap:8px">
+            <img src="{{ p.qr }}" alt="QR {{ p.obj.package_no }}" style="width:46px;height:46px">
+            <img src="{{ p.barcode }}" alt="Barcode {{ p.obj.package_no }}" style="height:34px">
+          </div></td>
+          <td>{% badge p.obj.status p.obj.get_status_display %}</td>
+          <td class="no-print">
+            {% if p.obj.status != "PACKED" %}
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="package" value="{{ p.obj.pk }}">
+              <button class="btn btn-sm" name="action" value="pack" type="submit">Mark Packed</button></form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="6"><div class="empty">No packages generated.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}

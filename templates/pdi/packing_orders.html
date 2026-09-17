@@ -1,0 +1,20 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}
+<div class="pill-tabs">
+  <a class="pill {% if tab == 'all' %}active{% endif %}" href="?tab=all">All <span class="count">({{ counts.all }})</span></a>
+  <a class="pill {% if tab == 'pending' %}active{% endif %}" href="?tab=pending">Pending <span class="count">({{ counts.pending }})</span></a>
+  <a class="pill {% if tab == 'packing' %}active{% endif %}" href="?tab=packing">In Packing <span class="count">({{ counts.packing }})</span></a>
+  <a class="pill {% if tab == 'completed' %}active{% endif %}" href="?tab=completed">Completed <span class="count">({{ counts.completed }})</span></a>
+</div>
+{% endblock %}
+{% block actions %}<a class="btn btn-primary btn-sm" href="{% url 'portal:packing_create' %}">{% icon "plus" 14 %} Create Packing Order</a>{% endblock %}
+{% block thead %}<th>Packing ID</th><th>Production ID</th><th>Product</th><th class="num">Package Qty</th>
+<th>Package Type</th><th>Status</th><th>Action</th>{% endblock %}
+{% block tbody %}
+{% for p in page_obj %}
+<tr><td class="mono t-strong">{{ p.packing_id }}</td><td class="mono">{{ p.production_id }}</td>
+<td>{{ p.product.name }}</td><td class="num">{{ p.package_quantity }}</td><td>{{ p.package_type }}</td>
+<td>{% badge p.status p.get_status_display %}</td>
+<td><a class="btn btn-sm" href="{% url 'portal:packing_detail' p.packing_id %}">Open</a></td></tr>
+{% empty %}<tr><td colspan="7"><div class="empty">No packing orders.</div></td></tr>{% endfor %}
+{% endblock %}

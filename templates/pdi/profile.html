@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}My Profile{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">My Profile</div></div>
+<div class="grid grid-1-2">
+  <div class="card"><div class="card-body" style="text-align:center">
+    <div class="avatar" style="width:72px;height:72px;font-size:24px;margin:0 auto 12px">{{ user.full_name|initials }}</div>
+    <div style="font-weight:700;font-size:16px">{{ user.full_name }}</div>
+    <div class="t-muted t-xs">PDI Supervisor</div>
+    <div class="t-muted t-xs">Sub Admin - PDI</div>
+  </div></div>
+  <div class="card">
+    <div class="card-head">{% icon "user" 16 %}<h3>Profile Details</h3></div>
+    <div class="card-body">
+      <form method="post">{% csrf_token %}
+        <div class="grid grid-2">
+          <div class="field"><label for="first_name">First Name</label><input type="text" id="first_name" name="first_name" value="{{ user.first_name }}"></div>
+          <div class="field"><label for="last_name">Last Name</label><input type="text" id="last_name" name="last_name" value="{{ user.last_name }}"></div>
+          <div class="field"><label>Employee ID</label><input type="text" value="{{ user.employee_id }}" readonly></div>
+          <div class="field"><label>Role</label><input type="text" value="{{ user.role_label }}" readonly></div>
+          <div class="field"><label for="email">Email</label><input type="email" id="email" name="email" value="{{ user.email }}"></div>
+          <div class="field"><label for="phone">Phone</label><input type="text" id="phone" name="phone" value="{{ user.phone }}"></div>
+          <div class="field"><label>Department</label><input type="text" value="{{ profile.department.name|default:'PDI & Dispatch' }}" readonly></div>
+          <div class="field"><label>Shift</label><input type="text" value="{{ profile.shift.name|default:'—' }}" readonly></div>
+        </div>
+        <div class="row end"><button class="btn btn-primary" type="submit">Save Profile</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

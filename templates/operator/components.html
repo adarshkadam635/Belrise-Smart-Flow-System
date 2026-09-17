@@ -1,0 +1,33 @@
+{% extends "operator/base.html" %}{% load icons budve %}
+{% block title %}Components{% endblock %}
+{% block content %}
+<div class="crumbs">
+  <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <span>Production</span><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_product' order.production_id %}">{{ order.production_id }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">Components</span>
+</div>
+
+<div class="card">
+  <div class="card-head">{% icon "puzzle" 16 %}<h3>Components / Sub Parts</h3></div>
+  <div class="card-body">
+    <div class="comp-grid">
+      {% for r in rows %}
+      <a class="comp-card" href="{% url 'portal:op_operations' order.production_id r.component.part_number %}">
+        {% if r.component.image %}<img src="{{ r.component.image.url }}" alt="{{ r.component.part_number }}">
+        {% else %}<div class="comp-ph">{% icon "package" 26 %}</div>{% endif %}
+        <div class="comp-pn">{{ r.component.part_number }}</div>
+        <div class="comp-nm">{{ r.component.name }}</div>
+        <div class="comp-qty"><span>Req. Qty</span><span class="t-strong">{{ r.required_quantity }}</span></div>
+        <div class="comp-qty"><span>Completed</span><span class="t-strong">{{ r.completed_quantity }}</span></div>
+        <div class="comp-qty"><span>Pending</span><span class="p">{{ r.pending_quantity }}</span></div>
+        <div class="row" style="justify-content:flex-end;margin-top:6px;color:var(--blue-600)">{% icon "arrow-right" 15 %}</div>
+      </a>
+      {% empty %}
+      <div class="empty" style="grid-column:1/-1"><div class="big">No components defined</div>
+        This product has no sub-parts configured in master data.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

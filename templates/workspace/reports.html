@@ -1,0 +1,62 @@
+{% extends "base.html" %}{% load icons budve humanize %}
+{% block title %}{{ process.name }} Reports{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div class="page-title">{{ process.name }} Reports &mdash; Production Report</div>
+  <div class="row">
+    <form class="row" method="get">
+      <input type="date" name="from" value="{{ request.GET.from|default:'' }}">
+      <input type="date" name="to" value="{{ request.GET.to|default:'' }}">
+      <select name="machine" onchange="this.form.submit()">
+        <option value="">All Machines</option>
+        {% for m in machines %}<option value="{{ m.machine_id }}" {% if request.GET.machine == m.machine_id %}selected{% endif %}>{{ m.machine_id }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Apply</button>
+    </form>
+    <a class="btn btn-primary btn-sm" href="?export=xlsx">{% icon "download" 14 %} Export</a>
+  </div>
+</div>
+
+<div class="grid grid-4 mb-14">
+  {% include "partials/_kpi.html" with label="OEE" value=oee.oee|stringformat:"s"|add:"%" icon_name="gauge" tone="blue" %}
+  {% include "partials/_kpi.html" with label="Availability" value=oee.availability|stringformat:"s"|add:"%" icon_name="clock" tone="green" %}
+  {% include "partials/_kpi.html" with label="Quality Pass Rate" value=quality.pass_rate|stringformat:"s"|add:"%" icon_name="shield-check" tone="teal" %}
+  {% include "partials/_kpi.html" with label="Reject Rate" value=quality.reject_rate|stringformat:"s"|add:"%" icon_name="x-circle" tone="red" %}
+</div>
+
+<div class="grid {% if paint %}grid-2{% else %}grid-1{% endif %} mb-14">
+  <div class="card">
+    <div class="card-head">{% icon "bar-chart-3" 16 %}<h3>{{ process.name }} Production Trend</h3>
+      <div class="spacer"></div><span class="t-xs t-muted">Last {{ days }} Days</span></div>
+    <div class="card-body"><div class="chart-box"><canvas data-kind="trend" data-chart='{{ trend_json }}'></canvas></div></div>
+  </div>
+  {% if paint %}
+  <div class="card">
+    <div class="card-head">{% icon "droplet" 16 %}<h3>Paint Consumption &mdash; Total {{ paint.total }} L</h3></div>
+    <div class="card-body"><div class="bar-list">
+      {% for p in paint.items %}
+        <div class="bar-row"><span>{{ p.label }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{{ p.share }}%"></div></div>
+          <span class="bar-value">{{ p.share }}%</span></div>
+      {% empty %}<div class="empty">No consumption recorded.</div>{% endfor %}
+    </div></div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-head">{% icon "clipboard-list" 16 %}<h3>Production Records</h3></div>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Date</th><th>Production ID</th><th>Product</th><th class="num">Input</th>
+      <th class="num">Good</th><th class="num">Rejected</th><th class="num">Rework</th><th>Machine</th><th>Operator</th></tr></thead>
+    <tbody>{% for c in rows %}
+      <tr><td>{{ c.count_date|date:"d/m/Y" }}</td><td class="mono t-strong">{{ c.production_id }}</td>
+        <td>{{ c.production_order.product.name }}</td><td class="num">{{ c.input_quantity }}</td>
+        <td class="num">{{ c.good_quantity }}</td><td class="num">{{ c.reject_quantity }}</td>
+        <td class="num">{{ c.rework_quantity }}</td><td class="mono">{{ c.machine.machine_id|dash }}</td>
+        <td>{{ c.operator.full_name|default:"&ndash;" }}</td></tr>
+    {% empty %}<tr><td colspan="9"><div class="empty">No records for this period.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

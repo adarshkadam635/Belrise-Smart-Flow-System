@@ -1,0 +1,48 @@
+{% load static icons budve %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Operator{% endblock %} &middot; {{ BRANDING.product }}</title>
+<link rel="stylesheet" href="{% static 'css/budve.css' %}">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2316A34A'/><text x='16' y='22' font-size='16' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>B</text></svg>">
+</head>
+<body>
+<div class="op-shell">
+  <nav class="op-side">
+    <div class="op-brand">BUDVE SmartFlow</div>
+    {% for label, name, ico, kw in op_nav %}
+      {% if kw %}
+        <a class="op-nav {% if request.resolver_match.url_name == name and request.resolver_match.kwargs.doc_type == kw.doc_type %}active{% endif %}"
+           href="{% url 'portal:'|add:name doc_type=kw.doc_type %}{% if order %}?pid={{ order.production_id }}{% if component %}&part={{ component.part_number }}{% endif %}{% endif %}">
+          {% icon ico 16 %} {{ label }}</a>
+      {% else %}
+        <a class="op-nav {% if request.resolver_match.url_name == name %}active{% endif %}" href="{% url 'portal:'|add:name %}">
+          {% icon ico 16 %} {{ label }}</a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+
+  <div class="op-main">
+    <header class="op-top">
+      <div class="op-chip">{% icon "user" 15 %}<b>{{ user.full_name }}</b> <span class="t-muted">Operator</span></div>
+      <div class="op-chip">{% icon "building-2" 15 %}{{ op_profile.department.name|default:"Production" }}</div>
+      <div class="op-chip">{% icon "cpu" 15 %}{{ op_profile.machine.machine_id|default:"—" }} <span class="t-muted">Machine</span></div>
+      <div class="op-chip">{% icon "clock" 15 %}{{ op_profile.shift.name|default:"—" }}
+        {% if op_profile.shift %}<span class="t-muted">{{ op_profile.shift.window }}</span>{% endif %}</div>
+      <div class="spacer"></div>
+      <a class="btn btn-sm" href="{% url 'portal:logout' %}">{% icon "log-out" 13 %} Logout</a>
+    </header>
+
+    <div class="op-content">
+      {% if messages %}{% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}error{% elif message.tags == 'success' %}ok{% elif message.tags == 'warning' %}warn{% else %}info{% endif %}">{{ message }}</div>
+      {% endfor %}{% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+<script src="{% static 'js/budve.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

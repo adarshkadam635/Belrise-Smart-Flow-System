@@ -1,0 +1,10 @@
+line-length = 100
+target-version = "py311"
+exclude = ["**/migrations/*", "staticfiles", "media"]
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501", "B008"]
+
+[lint.isort]
+known-first-party = ["apps", "config"]

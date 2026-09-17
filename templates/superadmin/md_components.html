@@ -1,0 +1,37 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search part number or name..."></div>
+  <select name="product" onchange="this.form.submit()">
+    <option value="">All Products</option>
+    {% for p in products %}<option value="{{ p.pk }}" {% if request.GET.product == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.product_code }} &ndash; {{ p.name }}</option>{% endfor %}
+  </select>
+  <select name="process" onchange="this.form.submit()">
+    <option value="">All Processes</option>
+    {% for pr in processes %}<option value="{{ pr.code }}" {% if request.GET.process == pr.code %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th></th><th>Part Number</th><th>Component Name</th><th>Parent Product</th>
+<th class="num">Qty / Assy</th><th>Dimensions</th><th>Assigned Process</th><th>Assigned Operation</th><th>Status</th>
+{% endblock %}
+{% block tbody %}
+{% for c in page_obj %}
+<tr>
+  <td>{% if c.image %}<img class="thumb" src="{{ c.image.url }}" alt="{{ c.part_number }}">{% else %}<div class="thumb"></div>{% endif %}</td>
+  <td class="mono t-strong">{{ c.part_number }}</td>
+  <td>{{ c.name }}</td>
+  <td>{{ c.product.name }}</td>
+  <td class="num">{{ c.quantity_per_assembly }}</td>
+  <td class="t-xs">{{ c.dimensions|dash }}</td>
+  <td>{{ c.primary_process.name|default:"&ndash;" }}</td>
+  <td>{{ c.primary_operation.name|default:"&ndash;" }}</td>
+  <td>{% badge c.status_label %}</td>
+</tr>
+{% empty %}
+<tr><td colspan="9"><div class="empty">No components found.</div></td></tr>
+{% endfor %}
+{% endblock %}

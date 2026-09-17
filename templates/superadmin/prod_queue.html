@@ -1,0 +1,27 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}
+<div class="pill-tabs">
+  <a class="pill {% if tab == 'waiting' %}active{% endif %}" href="?tab=waiting">Waiting <span class="count">({{ counts.waiting }})</span></a>
+  <a class="pill {% if tab == 'in_progress' %}active{% endif %}" href="?tab=in_progress">In Progress <span class="count">({{ counts.in_progress }})</span></a>
+  <a class="pill {% if tab == 'completed' %}active{% endif %}" href="?tab=completed">Completed <span class="count">({{ counts.completed }})</span></a>
+</div>
+{% endblock %}
+{% block thead %}
+<th class="num">Seq</th><th>Production ID</th><th>Product</th><th>Process</th><th>Priority</th>
+<th class="num">Quantity</th><th>Machine</th><th>Status</th><th>Action</th>
+{% endblock %}
+{% block tbody %}
+{% for p in page_obj %}
+<tr>
+  <td class="num">{{ p.queue_sequence }}</td>
+  <td class="mono t-strong"><a href="{% url 'portal:prod_order_detail' p.production_id %}">{{ p.production_id }}</a></td>
+  <td>{{ p.production_order.product.name }}</td>
+  <td>{{ p.process.name }}</td>
+  <td>{% badge p.production_order.priority p.production_order.get_priority_display %}</td>
+  <td class="num">{{ p.production_order.target_quantity }}</td>
+  <td class="mono">{{ p.machine.machine_id|dash }}</td>
+  <td>{% badge p.status p.get_status_display %}</td>
+  <td><a class="btn btn-sm" href="{% url 'portal:prod_order_detail' p.production_id %}">View</a></td>
+</tr>
+{% empty %}<tr><td colspan="9"><div class="empty">Queue is empty.</div></td></tr>{% endfor %}
+{% endblock %}

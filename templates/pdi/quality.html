@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Final Quality Inspection{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Quality &mdash; Final Inspection</div></div>
+
+<div class="pill-tabs">
+  <a class="pill {% if tab == 'pdi' %}active{% endif %}" href="?tab=pdi">PDI Quality</a>
+  <a class="pill {% if tab == 'rejection' %}active{% endif %}" href="?tab=rejection">Rejection</a>
+  <a class="pill {% if tab == 'ncr' %}active{% endif %}" href="?tab=ncr">NCR</a>
+  <a class="pill {% if tab == 'complaints' %}active{% endif %}" href="?tab=complaints">Customer Complaints</a>
+</div>
+
+<div class="card"><div class="table-wrap"><table class="data">
+{% if tab == 'rejection' %}
+  <thead><tr><th>Ref No.</th><th>Production ID</th><th class="num">Qty</th><th>Reason</th><th>Date</th><th>Status</th></tr></thead>
+  <tbody>{% for r in page_obj %}
+    <tr><td class="mono">{{ r.reference_no }}</td><td class="mono">{{ r.production_id|dash }}</td>
+      <td class="num">{{ r.quantity }}</td><td>{{ r.reason.name }}</td>
+      <td>{{ r.rejection_date|date:"d/m/Y" }}</td><td>{% badge r.status r.get_status_display %}</td></tr>
+  {% empty %}<tr><td colspan="6"><div class="empty">No rejections.</div></td></tr>{% endfor %}</tbody>
+{% elif tab == 'ncr' %}
+  <thead><tr><th>NCR No.</th><th>Production ID</th><th>Issue</th><th class="num">Qty</th><th>Status</th></tr></thead>
+  <tbody>{% for n in page_obj %}
+    <tr><td class="mono">{{ n.ncr_number }}</td><td class="mono">{{ n.production_id|dash }}</td>
+      <td>{{ n.issue }}</td><td class="num">{{ n.quantity }}</td><td>{% badge n.status n.get_status_display %}</td></tr>
+  {% empty %}<tr><td colspan="5"><div class="empty">No NCRs.</div></td></tr>{% endfor %}</tbody>
+{% elif tab == 'complaints' %}
+  <thead><tr><th>Complaint No.</th><th>Customer</th><th>Production ID</th><th class="num">Qty</th><th>Received</th><th>Status</th></tr></thead>
+  <tbody>{% for c in page_obj %}
+    <tr><td class="mono">{{ c.complaint_no }}</td><td>{{ c.customer.name }}</td>
+      <td class="mono">{{ c.production_order.production_id|dash }}</td><td class="num">{{ c.quantity }}</td>
+      <td>{{ c.received_on|date:"d/m/Y" }}</td><td>{% badge c.status c.get_status_display %}</td></tr>
+  {% empty %}<tr><td colspan="6"><div class="empty">No customer complaints.</div></td></tr>{% endfor %}</tbody>
+{% else %}
+  <thead><tr><th>Production ID</th><th>Product</th><th>Inspection Date</th><th>Inspector</th><th>Result</th></tr></thead>
+  <tbody>{% for i in page_obj %}
+    <tr><td class="mono t-strong">{{ i.production_id }}</td><td>{{ i.production_order.product.name }}</td>
+      <td>{{ i.inspection_date|date:"d/m/Y" }}</td><td>{{ i.inspector.full_name|default:"&ndash;" }}</td>
+      <td>{% badge i.status i.get_status_display %}</td></tr>
+  {% empty %}<tr><td colspan="5"><div class="empty">No final inspections recorded.</div></td></tr>{% endfor %}</tbody>
+{% endif %}
+</table></div>
+{% include "partials/_pagination.html" %}
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "operator/base.html" %}{% load icons budve %}
+{% block title %}{{ component.part_number }}{% endblock %}
+{% block content %}
+<div class="crumbs">
+  <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_product' order.production_id %}">{{ order.production_id }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">{{ component.part_number }}</span>
+</div>
+
+<div class="grid grid-1-2">
+  <div class="card"><div class="card-body" style="text-align:center">
+    {% if component.image %}<img src="{{ component.image.url }}" alt="{{ component.part_number }}"
+      style="width:100%;max-width:210px;height:170px;object-fit:contain;background:#F8FAFC;border-radius:10px;border:1px solid var(--line)">
+    {% else %}<div class="comp-ph" style="height:170px">{% icon "package" 30 %}</div>{% endif %}
+    <div style="font-size:17px;font-weight:750;margin-top:12px">{{ component.part_number }}</div>
+    <div class="t-muted">{{ component.name }}</div>
+    <div class="divider"></div>
+    <dl class="kv" style="text-align:left">
+      <dt>Required Qty</dt><dd>{{ production_component.required_quantity|default:component.quantity_per_assembly }}</dd>
+      <dt>Completed</dt><dd>{{ production_component.completed_quantity|default:0 }}</dd>
+      <dt>Pending</dt><dd>{{ production_component.pending_quantity|default:0 }}</dd>
+      {% if component.dimensions %}<dt>Dimensions</dt><dd class="t-xs">{{ component.dimensions }}</dd>{% endif %}
+      {% if component.material %}<dt>Material</dt><dd class="t-xs">{{ component.material }}</dd>{% endif %}
+    </dl>
+  </div></div>
+
+  <div class="card">
+    <div class="card-head">{% icon "settings-2" 16 %}<h3>Select Operation</h3></div>
+    <div class="card-body">
+      {% for op in operations %}
+      <a class="op-list-item" href="{% url 'portal:op_operation' order.production_id component.part_number op.process.slug %}">
+        <div class="op-list-ico kpi-icon
+          {% if op.process.code == 'BENDING' %}i-blue{% elif op.process.code == 'PRESSING' %}i-green
+          {% elif op.process.code == 'WELDING' %}i-amber{% elif op.process.code == 'PAINTING' %}i-teal{% else %}i-slate{% endif %}">
+          {% if op.process.code == 'BENDING' %}{% icon "git-branch" 17 %}
+          {% elif op.process.code == 'PRESSING' %}{% icon "layers" 17 %}
+          {% elif op.process.code == 'WELDING' %}{% icon "flame" 17 %}
+          {% elif op.process.code == 'PAINTING' %}{% icon "paint-bucket" 17 %}
+          {% else %}{% icon "truck" 17 %}{% endif %}
+        </div>
+        <div style="flex:1">
+          <div class="t-strong">{{ op.process.name }}</div>
+          {% if op.operation %}<div class="t-xs t-muted">{{ op.operation.name }}</div>{% endif %}
+        </div>
+        {% badge op.status %}
+        {% icon "chevron-right" 16 %}
+      </a>
+      {% empty %}
+        <div class="empty">No operations are configured for this component.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,142 @@
+{% extends "base.html" %}{% load icons budve humanize %}
+{% block title %}Reports &amp; Analytics{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div class="page-title">Reports &amp; Analytics</div>
+  <div class="row">
+    <form class="row" method="get">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <select name="process" onchange="this.form.submit()">
+        <option value="">All Processes</option>
+        {% for p in processes %}<option value="{{ p.code }}" {% if selected_process and selected_process.pk == p.pk %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </form>
+    <a class="btn btn-sm" href="?tab={{ tab }}&export=xlsx">{% icon "download" 14 %} Export</a>
+  </div>
+</div>
+
+<div class="tabs">
+  {% for key, label in report_tabs %}
+    <a class="tab {% if tab == key %}active{% endif %}" href="?tab={{ key }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+{% if tab == 'production' %}
+  <div class="card mb-14">
+    <div class="card-head">{% icon "bar-chart-3" 16 %}<h3>Production Trend &mdash; Target vs Actual</h3></div>
+    <div class="card-body"><div class="chart-box lg"><canvas data-kind="trend" data-chart='{{ trend_json }}'></canvas></div></div>
+  </div>
+  <div class="card"><div class="table-wrap"><table class="data">
+    <thead><tr><th>Production ID</th><th>Product</th><th class="num">Target</th><th class="num">Completed</th>
+      <th>Current Stage</th><th>Status</th><th>Due Date</th></tr></thead>
+    <tbody>{% for o in rows %}
+      <tr><td class="mono t-strong">{{ o.production_id }}</td><td>{{ o.product.name }}</td>
+        <td class="num">{{ o.target_quantity }}</td><td class="num">{{ o.completed_quantity }}</td>
+        <td>{{ o.current_process.name|default:"&ndash;" }}</td><td>{% badge o.status o.get_status_display %}</td>
+        <td>{{ o.due_date|date:"d/m/Y"|dash }}</td></tr>
+    {% empty %}<tr><td colspan="7"><div class="empty">No data.</div></td></tr>{% endfor %}</tbody>
+  </table></div></div>
+
+{% elif tab == 'quality' %}
+  <div class="grid grid-1-2 mb-14">
+    <div class="card"><div class="card-head">{% icon "shield-check" 16 %}<h3>Quality Analysis</h3></div>
+      <div class="card-body"><div class="donut-wrap">
+        <div class="donut"><canvas data-kind="donut" data-chart='{{ quality_json }}'></canvas>
+          <div class="donut-center"><div><div class="v">{{ quality.pass_rate }}%</div><div class="l">Pass Rate</div></div></div></div>
+        <div class="legend">
+          <div class="legend-row"><span class="dot dot-green"></span> Accepted <span class="val">{{ quality.accepted|intcomma }}</span></div>
+          <div class="legend-row"><span class="dot dot-amber"></span> Rework <span class="val">{{ quality.rework|intcomma }}</span></div>
+          <div class="legend-row"><span class="dot dot-red"></span> Rejected <span class="val">{{ quality.rejected|intcomma }}</span></div>
+          <div class="legend-row"><span class="dot dot-blue"></span> Under Inspection <span class="val">{{ quality.under_inspection|intcomma }}</span></div>
+        </div>
+      </div></div>
+    </div>
+    <div class="card"><div class="card-head">{% icon "search-check" 16 %}<h3>Recent Inspections</h3></div>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>Inspection</th><th>Production ID</th><th>Process</th><th>Date</th><th>Inspector</th><th>Status</th></tr></thead>
+        <tbody>{% for i in rows %}
+          <tr><td class="mono">{{ i.inspection_no }}</td><td class="mono">{{ i.production_id }}</td>
+            <td>{{ i.process.name|dash }}</td><td>{{ i.inspection_date|date:"d/m/Y" }}</td>
+            <td>{{ i.inspector.full_name|default:"&ndash;" }}</td><td>{% badge i.status i.get_status_display %}</td></tr>
+        {% empty %}<tr><td colspan="6"><div class="empty">No inspections.</div></td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+
+{% elif tab == 'inventory' %}
+  <div class="grid grid-4 mb-14">
+    {% include "partials/_kpi.html" with label="Materials" value=levels.total icon_name="layers" tone="blue" %}
+    {% include "partials/_kpi.html" with label="In Stock" value=levels.in_stock icon_name="check-circle" tone="green" %}
+    {% include "partials/_kpi.html" with label="Low Stock" value=levels.low_stock icon_name="alert-triangle" tone="amber" %}
+    {% include "partials/_kpi.html" with label="Out of Stock" value=levels.out_of_stock icon_name="x-circle" tone="red" %}
+  </div>
+  <div class="card"><div class="table-wrap"><table class="data">
+    <thead><tr><th>Material Code</th><th>Name</th><th>Type</th><th>UOM</th>
+      <th class="num">Current</th><th class="num">Minimum</th><th>Status</th></tr></thead>
+    <tbody>{% for m in rows %}
+      <tr><td class="mono t-strong">{{ m.material_code }}</td><td>{{ m.name }}</td>
+        <td>{{ m.get_material_type_display }}</td><td>{{ m.uom }}</td>
+        <td class="num">{{ m.current_stock|floatformat:"-3" }}</td><td class="num">{{ m.minimum_stock|floatformat:"-3" }}</td>
+        <td>{% badge m.stock_status m.stock_status_label %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div></div>
+
+{% elif tab == 'dispatch' %}
+  <div class="grid grid-2 mb-14">
+    <div class="card"><div class="card-head">{% icon "bar-chart-3" 16 %}<h3>PDI &amp; Dispatch Trend</h3></div>
+      <div class="card-body"><div class="chart-box"><canvas data-kind="trend" data-chart='{{ trend_json }}'></canvas></div></div></div>
+    <div class="card"><div class="card-head">{% icon "truck" 16 %}<h3>On-Time Dispatch</h3></div>
+      <div class="card-body">
+        <div class="kpi-value">{{ pdi.on_time_rate }}%</div>
+        <div class="bar-list mt-14">
+          <div class="bar-row"><span>Delivered</span><div class="bar-track"><div class="bar-fill g" style="width:{{ pdi.dispatch_status.delivered }}%"></div></div><span class="bar-value">{{ pdi.dispatch_status.delivered }}</span></div>
+          <div class="bar-row"><span>In Transit</span><div class="bar-track"><div class="bar-fill" style="width:{{ pdi.dispatch_status.in_transit }}%"></div></div><span class="bar-value">{{ pdi.dispatch_status.in_transit }}</span></div>
+          <div class="bar-row"><span>Pending</span><div class="bar-track"><div class="bar-fill a" style="width:{{ pdi.dispatch_status.pending }}%"></div></div><span class="bar-value">{{ pdi.dispatch_status.pending }}</span></div>
+          <div class="bar-row"><span>Delayed</span><div class="bar-track"><div class="bar-fill r" style="width:{{ pdi.dispatch_status.delayed }}%"></div></div><span class="bar-value">{{ pdi.dispatch_status.delayed }}</span></div>
+        </div>
+      </div></div>
+  </div>
+  <div class="card"><div class="table-wrap"><table class="data">
+    <thead><tr><th>Dispatch ID</th><th>Customer</th><th>Vehicle</th><th class="num">Qty</th>
+      <th>Planned</th><th>Actual</th><th>Status</th></tr></thead>
+    <tbody>{% for d in rows %}
+      <tr><td class="mono t-strong">{{ d.dispatch_id }}</td><td>{{ d.customer.name }}</td>
+        <td class="mono">{{ d.vehicle_number|dash }}</td><td class="num">{{ d.total_quantity }}</td>
+        <td>{{ d.planned_date|date:"d/m/Y"|dash }}</td><td>{{ d.actual_date|date:"d/m/Y"|dash }}</td>
+        <td>{% badge d.status d.get_status_display %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div></div>
+
+{% elif tab == 'oee' %}
+  <div class="grid grid-4 mb-14">
+    {% include "partials/_kpi.html" with label="OEE" value=oee.oee|stringformat:"s"|add:"%" icon_name="gauge" tone="blue" %}
+    {% include "partials/_kpi.html" with label="Availability" value=oee.availability|stringformat:"s"|add:"%" icon_name="clock" tone="green" %}
+    {% include "partials/_kpi.html" with label="Performance" value=oee.performance|stringformat:"s"|add:"%" icon_name="trending-up" tone="teal" %}
+    {% include "partials/_kpi.html" with label="Quality" value=oee.quality|stringformat:"s"|add:"%" icon_name="shield-check" tone="amber" %}
+  </div>
+  <div class="card"><div class="card-head">{% icon "cpu" 16 %}<h3>Machine Utilisation (30 days)</h3></div>
+    <div class="card-body"><div class="bar-list">
+      {% for m in machines %}
+        <div class="bar-row"><span class="t-xs">{{ m.machine_id }} &middot; {{ m.name|truncatechars:18 }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{{ m.utilisation }}%"></div></div>
+          <span class="bar-value">{{ m.utilisation }}%</span></div>
+      {% empty %}<div class="empty">No machine data.</div>{% endfor %}
+    </div></div>
+  </div>
+  <div class="hint-box mt-14">Downtime in the period: {{ oee.downtime_minutes }} minutes, taken from maintenance history.</div>
+
+{% else %}
+  <div class="card"><div class="card-head">{% icon "wallet" 16 %}<h3>Cost of Poor Quality (reject &amp; rework by order)</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Production ID</th><th>Product</th><th class="num">Target</th>
+        <th class="num">Rejected</th><th class="num">Rework</th><th>Status</th></tr></thead>
+      <tbody>{% for o in rows %}
+        <tr><td class="mono t-strong">{{ o.production_id }}</td><td>{{ o.product.name }}</td>
+          <td class="num">{{ o.target_quantity }}</td><td class="num">{{ o.reject_total|default:0 }}</td>
+          <td class="num">{{ o.rework_total|default:0 }}</td><td>{% badge o.status o.get_status_display %}</td></tr>
+      {% empty %}<tr><td colspan="6"><div class="empty">No data.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+{% endif %}
+{% endblock %}

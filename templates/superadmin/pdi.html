@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}PDI &amp; Dispatch{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div class="page-title">PDI &amp; Dispatch</div>
+  <div class="row"><a class="btn btn-sm" href="{% url 'portal:pdi_dashboard' %}">{% icon "external-link" 14 %} Open PDI Workspace</a></div>
+</div>
+
+<div class="tabs">
+  <a class="tab {% if tab == 'orders' %}active{% endif %}" href="?tab=orders">PDI Orders</a>
+  <a class="tab {% if tab == 'inspection' %}active{% endif %}" href="?tab=inspection">Inspection</a>
+  <a class="tab {% if tab == 'planning' %}active{% endif %}" href="?tab=planning">Dispatch Planning</a>
+  <a class="tab {% if tab == 'packing' %}active{% endif %}" href="?tab=packing">Packing</a>
+  <a class="tab {% if tab == 'shipment' %}active{% endif %}" href="?tab=shipment">Shipment</a>
+  <a class="tab {% if tab == 'documents' %}active{% endif %}" href="?tab=documents">Documents</a>
+</div>
+
+<div class="card"><div class="table-wrap"><table class="data">
+{% if tab == 'packing' %}
+  <thead><tr><th>Packing ID</th><th>Production ID</th><th>Product</th><th class="num">Package Qty</th><th>Type</th><th>Status</th></tr></thead>
+  <tbody>{% for p in page_obj %}<tr><td class="mono t-strong">{{ p.packing_id }}</td>
+    <td class="mono">{{ p.production_id }}</td><td>{{ p.product.name }}</td>
+    <td class="num">{{ p.package_quantity }}</td><td>{{ p.package_type }}</td>
+    <td>{% badge p.status p.get_status_display %}</td></tr>
+  {% empty %}<tr><td colspan="6"><div class="empty">No packing orders.</div></td></tr>{% endfor %}</tbody>
+{% elif tab == 'planning' or tab == 'shipment' %}
+  <thead><tr><th>Dispatch ID</th><th>Customer</th><th>Vehicle</th><th class="num">Qty</th><th>Planned</th><th>Status</th></tr></thead>
+  <tbody>{% for d in page_obj %}<tr><td class="mono t-strong">{{ d.dispatch_id }}</td>
+    <td>{{ d.customer.name }}</td><td class="mono">{{ d.vehicle_number|dash }}</td>
+    <td class="num">{{ d.total_quantity }}</td><td>{{ d.planned_date|date:"d/m/Y"|dash }}</td>
+    <td>{% badge d.status d.get_status_display %}</td></tr>
+  {% empty %}<tr><td colspan="6"><div class="empty">No dispatch orders.</div></td></tr>{% endfor %}</tbody>
+{% elif tab == 'documents' %}
+  <thead><tr><th>Document ID</th><th>Title</th><th>Type</th><th>Rev</th><th>Status</th></tr></thead>
+  <tbody>{% for d in page_obj %}<tr><td class="mono">{{ d.document_id }}</td><td>{{ d.title }}</td>
+    <td>{{ d.get_document_type_display }}</td><td>{{ d.revision }}</td>
+    <td>{% badge d.approval_status %}</td></tr>
+  {% empty %}<tr><td colspan="5"><div class="empty">No documents.</div></td></tr>{% endfor %}</tbody>
+{% else %}
+  <thead><tr><th>PDI ID</th><th>Production ID</th><th>Product</th><th class="num">Qty</th>
+    <th>Inspection</th><th>Status</th><th>Created On</th></tr></thead>
+  <tbody>{% for p in page_obj %}<tr><td class="mono t-strong">{{ p.pdi_id }}</td>
+    <td class="mono">{{ p.production_id }}</td><td>{{ p.product.name }}</td>
+    <td class="num">{{ p.quantity }}</td><td>{% badge p.inspection_status p.get_inspection_status_display %}</td>
+    <td>{% badge p.status p.get_status_display %}</td><td>{{ p.created_on|date:"d/m/Y" }}</td></tr>
+  {% empty %}<tr><td colspan="7"><div class="empty">No PDI orders.</div></td></tr>{% endfor %}</tbody>
+{% endif %}
+</table></div>
+{% include "partials/_pagination.html" %}
+</div>
+{% endblock %}

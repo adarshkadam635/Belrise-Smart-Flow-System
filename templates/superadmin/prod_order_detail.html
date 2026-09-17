@@ -1,0 +1,215 @@
+{% extends "base.html" %}{% load icons budve humanize %}
+{% block title %}{{ order.production_id }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+
+<div class="page-head">
+  <div>
+    <div class="row">
+      <span class="page-title">{{ order.production_id }}</span>
+      {% badge order.status order.get_status_display %}
+    </div>
+    <div class="page-sub">{{ order.product.name }} &middot; {{ order.customer.name|default:"No customer" }}</div>
+  </div>
+  <div class="row">
+    <a class="btn btn-sm no-print" href="javascript:window.print()">{% icon "printer" 14 %} Print</a>
+    <a class="btn btn-sm" href="/django-admin/production/productionorder/{{ order.pk }}/change/">{% icon "edit" 14 %} Edit</a>
+  </div>
+</div>
+
+<div class="grid grid-6 mb-14">
+  {% include "partials/_kpi.html" with label="Product" value=order.product.product_code icon_name="package" tone="blue" %}
+  {% include "partials/_kpi.html" with label="Target Qty" value=order.target_quantity icon_name="clipboard-list" tone="slate" %}
+  {% include "partials/_kpi.html" with label="Completed" value=order.completed_quantity icon_name="check-circle" tone="green" %}
+  {% include "partials/_kpi.html" with label="Pending" value=order.pending_quantity icon_name="clock" tone="amber" %}
+  {% include "partials/_kpi.html" with label="Completion" value=order.completion_percent|stringformat:"s"|add:"%" icon_name="trending-up" tone="teal" %}
+  {% include "partials/_kpi.html" with label="Current Stage" value=order.current_process.name|default:"&ndash;" icon_name="git-branch" tone="blue" %}
+</div>
+
+<div class="tabs">
+  <a class="tab {% if tab == 'flow' %}active{% endif %}" href="?tab=flow">Process Flow</a>
+  <a class="tab {% if tab == 'details' %}active{% endif %}" href="?tab=details">Details</a>
+  <a class="tab {% if tab == 'counts' %}active{% endif %}" href="?tab=counts">Counts Summary</a>
+  <a class="tab {% if tab == 'history' %}active{% endif %}" href="?tab=history">History</a>
+  <a class="tab {% if tab == 'documents' %}active{% endif %}" href="?tab=documents">Documents</a>
+</div>
+
+{% if tab == "flow" %}
+  <div class="card mb-14">
+    <div class="card-head">{% icon "route" 16 %}<h3>Process Flow</h3></div>
+    <div class="card-body">
+      <div class="stepper">
+        {% for p in processes %}
+          <div class="step {% if p.status == 'COMPLETED' %}done{% elif p.status == 'IN_PROGRESS' %}active{% endif %}">
+            <div class="step-node">{% if p.status == 'COMPLETED' %}{% icon "check" 14 %}{% else %}{{ p.sequence }}{% endif %}</div>
+            <div>
+              <div class="step-label">{{ p.process.name }}</div>
+              <div class="step-sub">{{ p.get_status_display }}</div>
+            </div>
+          </div>
+          {% if not forloop.last %}<div class="step-line {% if p.status == 'COMPLETED' %}done{% endif %}"></div>{% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th class="num">Step</th><th>Process</th><th>Machine</th><th>Operator</th>
+          <th class="num">Input</th><th class="num">Good</th><th class="num">Rework</th>
+          <th class="num">Reject</th><th class="num">Pending</th><th>Status</th><th>Quality Gate</th></tr></thead>
+        <tbody>
+          {% for p in processes %}
+          <tr>
+            <td class="num">{{ p.sequence }}</td>
+            <td class="t-strong">{{ p.process.name }}</td>
+            <td class="mono">{{ p.machine.machine_id|dash }}</td>
+            <td>{{ p.operator.full_name|default:"&ndash;" }}</td>
+            <td class="num">{{ p.input_quantity }}</td>
+            <td class="num">{{ p.good_quantity }}</td>
+            <td class="num">{{ p.rework_quantity }}</td>
+            <td class="num">{{ p.reject_quantity }}</td>
+            <td class="num">{{ p.pending_quantity }}</td>
+            <td>{% badge p.status p.get_status_display %}</td>
+            <td>
+              {% with g=gates|get_item:p.pk %}
+                {% if g.allowed %}{% badge "PASS" "Clear" %}
+                {% else %}<span class="badge badge-red" title="{{ g.reasons|join:' ' }}">Blocked</span>{% endif %}
+              {% endwith %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid grid-2-1">
+    <div class="card">
+      <div class="card-head">{% icon "puzzle" 16 %}<h3>Components</h3></div>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>Part Number</th><th>Name</th><th class="num">Required</th><th class="num">Completed</th><th class="num">Pending</th></tr></thead>
+        <tbody>{% for c in order.components.all %}
+          <tr><td class="mono t-strong">{{ c.component.part_number }}</td><td>{{ c.component.name }}</td>
+            <td class="num">{{ c.required_quantity }}</td><td class="num">{{ c.completed_quantity }}</td>
+            <td class="num">{{ c.pending_quantity }}</td></tr>
+        {% empty %}<tr><td colspan="5"><div class="empty">No components.</div></td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="card-head">{% icon "qr" 16 %}<h3>Traceability</h3></div>
+      <div class="card-body" style="text-align:center">
+        <img src="{{ qr }}" alt="QR for {{ order.production_id }}" style="width:150px;height:150px">
+        <div class="mono t-xs t-muted">{{ order.production_id }}</div>
+        <div class="t-xs t-muted mt-14">Scan on the shop floor to open this production context.</div>
+      </div>
+    </div>
+  </div>
+
+{% elif tab == "details" %}
+  <div class="grid grid-2">
+    <div class="card"><div class="card-head">{% icon "info" 16 %}<h3>Order Details</h3></div>
+      <div class="card-body"><dl class="kv">
+        <dt>Production ID</dt><dd class="mono">{{ order.production_id }}</dd>
+        <dt>Product</dt><dd>{{ order.product.name }} ({{ order.product.product_code }})</dd>
+        <dt>Part Number</dt><dd class="mono">{{ order.product.part_number|dash }}</dd>
+        <dt>Customer</dt><dd>{{ order.customer.name|default:"&ndash;" }}</dd>
+        <dt>Plant</dt><dd>{{ order.plant.name|default:"&ndash;" }}</dd>
+        <dt>Batch / Lot</dt><dd>{{ order.batch_lot|dash }}</dd>
+        <dt>Priority</dt><dd>{% badge order.priority order.get_priority_display %}</dd>
+        <dt>Start Date</dt><dd>{{ order.start_date|date:"d/m/Y"|dash }}</dd>
+        <dt>Due Date</dt><dd>{{ order.due_date|date:"d/m/Y"|dash }}</dd>
+        <dt>Completed Date</dt><dd>{{ order.completed_date|date:"d/m/Y"|dash }}</dd>
+        <dt>Created By</dt><dd>{{ order.created_by.full_name|default:"&ndash;" }}</dd>
+        <dt>Remarks</dt><dd>{{ order.remarks|dash }}</dd>
+      </dl></div>
+    </div>
+    <div class="card"><div class="card-head">{% icon "shield-check" 16 %}<h3>Quality Summary</h3></div>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>Inspection</th><th>Process</th><th>Date</th><th>Inspector</th><th>Status</th></tr></thead>
+        <tbody>{% for i in order.inspections.all %}
+          <tr><td class="mono">{{ i.inspection_no }}</td><td>{{ i.process.name|dash }}</td>
+            <td>{{ i.inspection_date|date:"d/m/Y" }}</td><td>{{ i.inspector.full_name|default:"&ndash;" }}</td>
+            <td>{% badge i.status i.get_status_display %}</td></tr>
+        {% empty %}<tr><td colspan="5"><div class="empty">No inspections recorded.</div></td></tr>{% endfor %}</tbody>
+      </table></div>
+      <div class="card-head" style="border-top:1px solid var(--line-soft)">{% icon "file-warning" 16 %}<h3>NCRs</h3></div>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>NCR No.</th><th>Issue</th><th class="num">Qty</th><th>Status</th></tr></thead>
+        <tbody>{% for n in order.ncrs.all %}
+          <tr><td class="mono"><a href="{% url 'portal:q_ncr_detail' n.ncr_number %}">{{ n.ncr_number }}</a></td>
+            <td>{{ n.issue }}</td><td class="num">{{ n.quantity }}</td><td>{% badge n.status n.get_status_display %}</td></tr>
+        {% empty %}<tr><td colspan="4"><div class="empty">No NCRs raised.</div></td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+
+{% elif tab == "counts" %}
+  <div class="card"><div class="card-head">{% icon "calculator" 16 %}<h3>Counts Summary</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Date</th><th>Process</th><th>Component</th><th>Machine</th><th>Operator</th><th>Shift</th>
+        <th class="num">Input</th><th class="num">Good</th><th class="num">Rework</th><th class="num">Reject</th>
+        <th class="num">Pending</th><th>Remarks</th></tr></thead>
+      <tbody>{% for c in counts %}
+        <tr><td>{{ c.count_date|date:"d/m/Y" }}</td><td>{{ c.production_process.process.name }}</td>
+          <td class="mono t-xs">{{ c.component.part_number|dash }}</td>
+          <td class="mono">{{ c.machine.machine_id|dash }}</td><td>{{ c.operator.full_name|default:"&ndash;" }}</td>
+          <td>{{ c.shift.name|default:"&ndash;" }}</td>
+          <td class="num">{{ c.input_quantity }}</td><td class="num">{{ c.good_quantity }}</td>
+          <td class="num">{{ c.rework_quantity }}</td><td class="num">{{ c.reject_quantity }}</td>
+          <td class="num">{{ c.pending_quantity }}</td><td class="t-xs">{{ c.remarks|dash }}</td></tr>
+      {% empty %}<tr><td colspan="12"><div class="empty">No counts submitted yet.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+
+{% elif tab == "history" %}
+  <div class="grid grid-2-1">
+    <div class="card"><div class="card-head">{% icon "history" 16 %}<h3>Production Genealogy</h3></div>
+      <div class="card-body">
+        <div class="timeline">
+          {% for h in history %}
+          <div class="tl-row">
+            <div class="tl-rail"><div class="tl-node done">{% icon "check" 11 %}</div>
+              {% if not forloop.last %}<div class="tl-stem done"></div>{% endif %}</div>
+            <div class="tl-body">
+              <div class="tl-title">{{ h.note|default:h.to_status }}</div>
+              <div class="tl-meta">
+                {% if h.process %}{{ h.process.name }} &middot; {% endif %}
+                {{ h.from_status|default:"&mdash;" }} &rarr; {{ h.to_status }}
+                &middot; {{ h.actor.full_name|default:"System" }} &middot; {{ h.created_at|date:"d/m/Y H:i" }}
+              </div>
+            </div>
+          </div>
+          {% empty %}<div class="empty">No history yet.</div>{% endfor %}
+        </div>
+      </div>
+    </div>
+    {% if genealogy %}
+    <div class="card"><div class="card-head">{% icon "route" 16 %}<h3>Downstream</h3></div>
+      <div class="card-body stack">
+        <div><div class="lbl">PDI Orders</div>
+          {% for p in genealogy.pdi_orders %}<div class="row"><span class="mono">{{ p.pdi_id }}</span>{% badge p.status p.get_status_display %}</div>
+          {% empty %}<span class="t-muted t-xs">None</span>{% endfor %}</div>
+        <div><div class="lbl">Packing Orders</div>
+          {% for p in genealogy.packing_orders %}<div class="row"><span class="mono">{{ p.packing_id }}</span>{% badge p.status p.get_status_display %}</div>
+          {% empty %}<span class="t-muted t-xs">None</span>{% endfor %}</div>
+        <div><div class="lbl">Dispatch Orders</div>
+          {% for d in genealogy.dispatch_orders %}<div class="row"><span class="mono">{{ d.dispatch_id }}</span>{% badge d.status d.get_status_display %}</div>
+          {% empty %}<span class="t-muted t-xs">None</span>{% endfor %}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+{% else %}
+  <div class="card"><div class="card-head">{% icon "file-text" 16 %}<h3>Documents</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Document ID</th><th>Title</th><th>Type</th><th>Rev</th><th>Effective</th><th>Status</th><th></th></tr></thead>
+      <tbody>{% for d in documents %}
+        <tr><td class="mono">{{ d.document_id }}</td><td>{{ d.title }}</td><td>{{ d.get_document_type_display }}</td>
+          <td>{{ d.revision }}</td><td>{{ d.effective_date|date:"d/m/Y"|dash }}</td>
+          <td>{% badge d.approval_status %}</td>
+          <td><a class="btn btn-sm" href="{% url 'portal:doc_detail' d.document_id %}">Open</a></td></tr>
+      {% empty %}<tr><td colspan="7"><div class="empty">No documents linked to this Production ID.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+{% endif %}
+{% endblock %}

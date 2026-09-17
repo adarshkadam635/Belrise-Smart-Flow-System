@@ -1,0 +1,14 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}{% endblock %}
+{% block thead %}
+<th>Ref No.</th><th>Production ID</th><th>Process</th><th class="num">Qty</th><th>Reason</th>
+<th>Operator</th><th>Date</th><th>Status</th>
+{% endblock %}
+{% block tbody %}
+{% for r in page_obj %}
+<tr><td class="mono t-strong">{{ r.reference_no }}</td><td class="mono">{{ r.production_id|dash }}</td>
+<td>{{ r.process.name|dash }}</td><td class="num">{{ r.quantity }}</td><td>{{ r.reason }}</td>
+<td>{{ r.operator.full_name|default:"&ndash;" }}</td><td>{{ r.rework_date|date:"d/m/Y" }}</td>
+<td>{% badge r.status r.get_status_display %}</td></tr>
+{% empty %}<tr><td colspan="8"><div class="empty">No rework records.</div></td></tr>{% endfor %}
+{% endblock %}

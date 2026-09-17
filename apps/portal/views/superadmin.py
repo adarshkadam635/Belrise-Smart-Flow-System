@@ -1,0 +1,1122 @@
+"""Super Admin portal - the full BUDVE SmartFlow information architecture."""
+from __future__ import annotations
+
+import json
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Count, Sum
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from apps.audit.models import AuditLog
+from apps.core.constants import (
+    ApprovalStatus,
+    AuditAction,
+    DocumentType,
+    InspectionStatus,
+    MachineStatus,
+    NCRStatus,
+    Priority,
+    ProcessStatus,
+    ProductionOrderStatus,
+    RoleCode,
+    Severity,
+)
+from apps.core.permissions import is_super_admin, role_required
+from apps.dispatch.models import DispatchOrder
+from apps.documents.models import Document
+from apps.inventory.models import BatchLot, FinishedGoods, StockMovement
+from apps.maintenance.models import MaintenanceHistory, MaintenanceRequest
+from apps.master_data.models import (
+    Customer,
+    DefectType,
+    Machine,
+    Operation,
+    Process,
+    Product,
+    ProductComponent,
+    RawMaterial,
+    Supplier,
+)
+from apps.pdi.models import PackingOrder, PDIOrder
+from apps.production.models import ProductionCount, ProductionOrder, ProductionProcess
+from apps.quality.models import CAPA, NCR, Defect, Inspection, Rejection, Rework
+from apps.reporting import selectors
+from apps.workflow.models import GateOverride, StateTransition, Workflow
+
+from .shared import apply_choice_filters, crumbs, export_dispatch, paginate, search_filter, url
+
+User = get_user_model()
+
+ADMIN_ROLES = (
+    RoleCode.SUPER_ADMIN, RoleCode.MASTER_DATA_ADMIN, RoleCode.QUALITY_USER,
+    RoleCode.MANAGEMENT_USER, RoleCode.MAINTENANCE_USER,
+)
+
+
+def admin_required(view):
+    return role_required(*ADMIN_ROLES)(view)
+
+
+# ==========================================================================
+# Dashboard
+# ==========================================================================
+@admin_required
+def dashboard(request):
+    data = selectors.super_admin_dashboard()
+    quality = data["quality"]
+    trend = data["trend"]
+
+    return render(request, "superadmin/dashboard.html", {
+        "kpis": [
+            {"label": "Production Orders", "value": data["production_orders"],
+             "icon_name": "clipboard-list", "tone": "blue"},
+            {"label": "Quality Pass Rate", "value": f"{quality['pass_rate']}%",
+             "icon_name": "shield-check", "tone": "green"},
+            {"label": "Pending Approvals", "value": data["pending_approvals"],
+             "icon_name": "clock", "tone": "amber"},
+            {"label": "On-Time Dispatch", "value": f"{data['on_time_dispatch']}%",
+             "icon_name": "truck", "tone": "teal"},
+            {"label": "Active Machines", "value": data["active_machines"],
+             "icon_name": "cpu", "tone": "blue"},
+            {"label": "Open NCRs", "value": data["open_ncrs"],
+             "icon_name": "file-warning", "tone": "red"},
+        ],
+        "trend_json": json.dumps({
+            "labels": trend["labels"], "target": trend["planned"], "actual": trend["actual"],
+        }),
+        "quality": quality,
+        "quality_json": json.dumps({
+            "labels": ["Accepted", "Rework", "Rejected", "Under Inspection"],
+            "values": [quality["accepted"], quality["rework"], quality["rejected"],
+                       quality["under_inspection"]],
+            "colors": ["#16A34A", "#F59E0B", "#EF4444", "#2563EB"],
+        }),
+        "system_status": data["system_status"],
+        "recent_activities": data["recent_activities"],
+        "today": timezone.localdate(),
+    })
+
+
+# ==========================================================================
+# Master data
+# ==========================================================================
+MASTER_TABS = [
+    ("Products", "md_products"), ("Components", "md_components"),
+    ("Raw Materials", "md_raw_materials"), ("Machines", "md_machines"),
+    ("Processes", "md_processes"), ("Operations", "md_operations"),
+    ("BOM", "md_bom"), ("Routing", "md_routing"),
+    ("Customers", "md_customers"), ("Suppliers", "md_suppliers"),
+]
+
+
+def _master_context(active: str, title: str, extra: dict) -> dict:
+    ctx = {
+        "master_tabs": [
+            {"label": label, "url": url(name), "active": name == active}
+            for label, name in MASTER_TABS
+        ],
+        "page_title": title,
+        "crumbs": crumbs(("Master Data", url("md_products")), (title, None)),
+    }
+    ctx.update(extra)
+    return ctx
+
+
+@admin_required
+def md_products(request):
+    qs = Product.objects.select_related("customer").order_by("product_code")
+    qs = search_filter(qs, request, ["product_code", "part_number", "name", "category"])
+    qs = apply_choice_filters(qs, request, {"category": "category", "customer": "customer_id"})
+
+    export = export_dispatch(
+        request, filename="products", title="Product Master",
+        headers=["Product Code", "Part Number", "Product Name", "Category", "Customer",
+                 "Drawing No.", "Status"],
+        rows=[(p.product_code, p.part_number, p.name, p.category,
+               p.customer.name if p.customer else "", p.drawing_number, p.status_label)
+              for p in qs],
+    )
+    if export:
+        return export
+
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/md_products.html", _master_context(
+        "md_products", "Products", {
+            "page_obj": page, "querystring": querystring,
+            "categories": Product.objects.exclude(category="")
+                .values_list("category", flat=True).distinct().order_by("category"),
+            "customers": Customer.objects.active(),
+        },
+    ))
+
+
+@admin_required
+def md_product_detail(request, code):
+    product = get_object_or_404(
+        Product.objects.select_related("customer").prefetch_related(
+            "components__primary_process", "documents"
+        ),
+        product_code=code,
+    )
+    return render(request, "superadmin/md_product_detail.html", {
+        "product": product,
+        "bom": product.active_bom,
+        "routing": product.active_routing,
+        "documents": product.documents.order_by("document_type", "document_id"),
+        "orders": product.production_orders.order_by("-created_at")[:10],
+        "page_title": product.name,
+        "crumbs": crumbs(("Master Data", url("md_products")),
+                         ("Products", url("md_products")), (product.product_code, None)),
+    })
+
+
+@admin_required
+def md_components(request):
+    qs = ProductComponent.objects.select_related("product", "primary_process", "primary_operation")
+    qs = search_filter(qs, request, ["part_number", "name", "product__name"])
+    qs = apply_choice_filters(qs, request, {"product": "product_id", "process": "primary_process__code"})
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/md_components.html", _master_context(
+        "md_components", "Components", {
+            "page_obj": page, "querystring": querystring,
+            "products": Product.objects.active(), "processes": Process.objects.active(),
+        },
+    ))
+
+
+@admin_required
+def md_raw_materials(request):
+    qs = RawMaterial.objects.select_related("supplier").order_by("material_code")
+    qs = search_filter(qs, request, ["material_code", "name"])
+    qs = apply_choice_filters(qs, request, {"type": "material_type"})
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/md_raw_materials.html", _master_context(
+        "md_raw_materials", "Raw Materials", {
+            "page_obj": page, "querystring": querystring,
+            "levels": selectors.inventory_levels(),
+        },
+    ))
+
+
+@admin_required
+def md_machines(request):
+    qs = Machine.objects.select_related("process", "plant").order_by("machine_id")
+    qs = search_filter(qs, request, ["machine_id", "name", "machine_type", "location"])
+    qs = apply_choice_filters(qs, request, {"process": "process__code", "status": "status"})
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/md_machines.html", _master_context(
+        "md_machines", "Machines", {
+            "page_obj": page, "querystring": querystring,
+            "processes": Process.objects.active(),
+            "statuses": MachineStatus.choices,
+            "summary": selectors.machine_status_summary(),
+        },
+    ))
+
+
+@admin_required
+def md_processes(request):
+    qs = Process.objects.annotate(
+        machine_count=Count("machines", distinct=True),
+        operation_count=Count("operations", distinct=True),
+    ).order_by("sequence")
+    return render(request, "superadmin/md_processes.html", _master_context(
+        "md_processes", "Processes", {"processes": qs},
+    ))
+
+
+@admin_required
+def md_operations(request):
+    qs = Operation.objects.select_related("process").order_by("process__sequence", "code")
+    qs = search_filter(qs, request, ["code", "name"])
+    qs = apply_choice_filters(qs, request, {"process": "process__code"})
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/md_operations.html", _master_context(
+        "md_operations", "Operations", {
+            "page_obj": page, "querystring": querystring,
+            "processes": Process.objects.active(),
+        },
+    ))
+
+
+@admin_required
+def md_bom(request):
+    product = _selected_product(request)
+    bom = product.active_bom if product else None
+    return render(request, "superadmin/md_bom.html", _master_context(
+        "md_bom", "BOM", {
+            "products": Product.objects.active().order_by("product_code"),
+            "product": product, "bom": bom,
+            "items": bom.items.select_related("material", "alternative_material") if bom else [],
+            "revisions": product.boms.order_by("-effective_date") if product else [],
+        },
+    ))
+
+
+@admin_required
+def md_routing(request):
+    product = _selected_product(request)
+    routing = product.active_routing if product else None
+    return render(request, "superadmin/md_routing.html", _master_context(
+        "md_routing", "Routing", {
+            "products": Product.objects.active().order_by("product_code"),
+            "product": product, "routing": routing,
+            "steps": routing.steps.select_related("process", "operation", "machine") if routing else [],
+        },
+    ))
+
+
+def _selected_product(request):
+    code = request.GET.get("product")
+    if code:
+        return Product.objects.filter(product_code=code).first()
+    return Product.objects.active().order_by("product_code").first()
+
+
+@admin_required
+def md_customers(request):
+    qs = search_filter(Customer.objects.all(), request, ["code", "name", "city"])
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/md_customers.html", _master_context(
+        "md_customers", "Customers", {"page_obj": page, "querystring": querystring},
+    ))
+
+
+@admin_required
+def md_suppliers(request):
+    qs = search_filter(Supplier.objects.all(), request, ["code", "name"])
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/md_suppliers.html", _master_context(
+        "md_suppliers", "Suppliers", {"page_obj": page, "querystring": querystring},
+    ))
+
+
+# ==========================================================================
+# Production
+# ==========================================================================
+@admin_required
+def prod_orders(request):
+    qs = ProductionOrder.objects.select_related("product", "customer", "current_process")
+    qs = search_filter(qs, request, ["production_id", "product__name", "customer__name"])
+    qs = apply_choice_filters(qs, request, {"status": "status", "priority": "priority"})
+
+    export = export_dispatch(
+        request, filename="production-orders", title="Production Orders",
+        headers=["Production ID", "Product", "Customer", "Target", "Completed", "Pending",
+                 "Status", "Current Process", "Due Date"],
+        rows=[(o.production_id, o.product.name, o.customer.name if o.customer else "",
+               o.target_quantity, o.completed_quantity, o.pending_quantity,
+               o.get_status_display(), o.current_process.name if o.current_process else "",
+               o.due_date or "") for o in qs],
+    )
+    if export:
+        return export
+
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/prod_orders.html", {
+        "page_obj": page, "querystring": querystring,
+        "statuses": ProductionOrderStatus.choices, "priorities": Priority.choices,
+        "page_title": "Production Orders",
+        "crumbs": crumbs(("Production", url("prod_orders")), ("Production Orders", None)),
+    })
+
+
+@admin_required
+def prod_enter_id(request):
+    """Enter / Scan Production ID -> the Production ID dashboard."""
+    error = ""
+    if request.method == "POST":
+        from apps.core.barcode import parse_payload
+
+        raw = (request.POST.get("production_id") or "").strip()
+        parsed = parse_payload(raw)
+        pid = parsed.get("production_id") or raw.upper()
+        if ProductionOrder.objects.filter(production_id=pid).exists():
+            return redirect("portal:prod_order_detail", production_id=pid)
+        error = f"Production ID '{raw}' was not found."
+
+    return render(request, "superadmin/prod_enter_id.html", {
+        "error": error,
+        "page_title": "Enter Production ID",
+        "crumbs": crumbs(("Production", url("prod_orders")), ("Enter Production ID", None)),
+        "recent": ProductionOrder.objects.active().order_by("-created_at")[:6],
+    })
+
+
+@admin_required
+def prod_order_detail(request, production_id):
+    order = get_object_or_404(
+        ProductionOrder.objects.select_related("product", "customer", "current_process"),
+        production_id=production_id,
+    )
+    from apps.core.barcode import build_production_payload, qr_data_uri
+    from apps.production.services import genealogy, quality_gate
+
+    tab = request.GET.get("tab", "flow")
+    processes = list(order.ordered_processes)
+    gates = {p.pk: quality_gate(p) for p in processes}
+
+    return render(request, "superadmin/prod_order_detail.html", {
+        "order": order, "processes": processes, "gates": gates, "tab": tab,
+        "counts": order.counts.select_related(
+            "production_process__process", "operator", "machine", "shift"
+        )[:50],
+        "history": order.history.select_related("actor", "process")[:50],
+        "documents": order.documents.all(),
+        "genealogy": genealogy(order) if tab == "history" else None,
+        "qr": qr_data_uri(build_production_payload(order)),
+        "page_title": order.production_id,
+        "crumbs": crumbs(("Production", url("prod_orders")),
+                         ("Production Orders", url("prod_orders")), (order.production_id, None)),
+    })
+
+
+@admin_required
+def prod_active(request):
+    qs = ProductionOrder.objects.active().select_related("product", "current_process")
+    qs = search_filter(qs, request, ["production_id", "product__name"])
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/prod_active.html", {
+        "page_obj": page, "querystring": querystring,
+        "page_title": "Active Production",
+        "crumbs": crumbs(("Production", url("prod_orders")), ("Active Production", None)),
+    })
+
+
+@admin_required
+def prod_queue(request):
+    status_map = {
+        "waiting": [ProcessStatus.WAITING, ProcessStatus.NOT_STARTED],
+        "in_progress": [ProcessStatus.IN_PROGRESS, ProcessStatus.PAUSED],
+        "completed": [ProcessStatus.COMPLETED],
+    }
+    tab = request.GET.get("tab", "waiting")
+    qs = ProductionProcess.objects.select_related(
+        "production_order__product", "process", "machine"
+    ).filter(status__in=status_map.get(tab, status_map["waiting"])).order_by(
+        "queue_sequence", "production_order__due_date"
+    )
+    page, querystring = paginate(request, qs)
+    counts = {
+        key: ProductionProcess.objects.filter(status__in=val).count()
+        for key, val in status_map.items()
+    }
+    return render(request, "superadmin/prod_queue.html", {
+        "page_obj": page, "querystring": querystring, "tab": tab, "counts": counts,
+        "page_title": "Production Queue",
+        "crumbs": crumbs(("Production", url("prod_orders")), ("Production Queue", None)),
+    })
+
+
+@admin_required
+def prod_history(request):
+    qs = ProductionCount.objects.select_related(
+        "production_order__product", "production_process__process", "operator", "machine", "shift"
+    )
+    qs = search_filter(qs, request, ["production_order__production_id", "production_order__product__name"])
+    qs = apply_choice_filters(qs, request, {"process": "production_process__process__code"})
+    date_from = request.GET.get("from")
+    date_to = request.GET.get("to")
+    if date_from:
+        qs = qs.filter(count_date__gte=date_from)
+    if date_to:
+        qs = qs.filter(count_date__lte=date_to)
+
+    export = export_dispatch(
+        request, filename="production-history", title="Production History",
+        headers=["Date", "Production ID", "Product", "Process", "Input", "Good",
+                 "Rejected", "Rework", "Pending", "Operator", "Machine", "Shift"],
+        rows=[(c.count_date, c.production_id, c.production_order.product.name,
+               c.production_process.process.name, c.input_quantity, c.good_quantity,
+               c.reject_quantity, c.rework_quantity, c.pending_quantity,
+               c.operator.full_name if c.operator else "",
+               c.machine.machine_id if c.machine else "",
+               c.shift.name if c.shift else "") for c in qs],
+    )
+    if export:
+        return export
+
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/prod_history.html", {
+        "page_obj": page, "querystring": querystring,
+        "processes": Process.objects.active(),
+        "page_title": "Production History",
+        "crumbs": crumbs(("Production", url("prod_orders")), ("Production History", None)),
+    })
+
+
+@admin_required
+def prod_create(request):
+    """Quick action: Create Production."""
+    error = ""
+    if request.method == "POST":
+        from apps.production.services import create_production_order
+
+        product = Product.objects.filter(pk=request.POST.get("product")).first()
+        try:
+            quantity = int(request.POST.get("target_quantity") or 0)
+        except ValueError:
+            quantity = 0
+        if product is None or quantity <= 0:
+            error = "Select a product and enter a target quantity greater than zero."
+        else:
+            order = create_production_order(
+                product=product, target_quantity=quantity,
+                customer=Customer.objects.filter(pk=request.POST.get("customer")).first(),
+                due_date=request.POST.get("due_date") or None,
+                priority=request.POST.get("priority") or Priority.MEDIUM,
+                batch_lot=request.POST.get("batch_lot", ""),
+                remarks=request.POST.get("remarks", ""),
+                actor=request.user, request=request,
+            )
+            messages.success(request, f"Production order {order.production_id} created.")
+            return redirect("portal:prod_order_detail", production_id=order.production_id)
+
+    return render(request, "superadmin/prod_create.html", {
+        "error": error,
+        "products": Product.objects.active().order_by("product_code"),
+        "customers": Customer.objects.active(),
+        "priorities": Priority.choices,
+        "page_title": "Create Production",
+        "crumbs": crumbs(("Production", url("prod_orders")), ("Create Production", None)),
+    })
+
+
+# ==========================================================================
+# Quality
+# ==========================================================================
+@admin_required
+def q_inspections(request):
+    qs = Inspection.objects.select_related(
+        "production_order__product", "process", "inspector"
+    ).prefetch_related("results")
+    qs = search_filter(qs, request, ["inspection_no", "production_order__production_id"])
+    qs = apply_choice_filters(qs, request, {"status": "status", "process": "process__code"})
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/q_inspections.html", {
+        "page_obj": page, "querystring": querystring,
+        "statuses": InspectionStatus.choices, "processes": Process.objects.active(),
+        "page_title": "Inspections",
+        "crumbs": crumbs(("Quality", url("q_inspections")), ("Inspections", None)),
+    })
+
+
+@admin_required
+def q_defects(request):
+    qs = Defect.objects.select_related("defect_type__process", "production_order")
+    qs = search_filter(qs, request, ["defect_type__name", "defect_type__code"])
+    qs = apply_choice_filters(qs, request, {
+        "status": "status", "severity": "severity", "process": "defect_type__process__code",
+    })
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/q_defects.html", {
+        "page_obj": page, "querystring": querystring,
+        "defect_types": DefectType.objects.select_related("process").order_by("process__sequence", "code"),
+        "processes": Process.objects.active(), "severities": Severity.choices,
+        "page_title": "Defects",
+        "crumbs": crumbs(("Quality", url("q_inspections")), ("Defects", None)),
+    })
+
+
+@admin_required
+def q_ncr(request):
+    qs = NCR.objects.select_related("production_order", "process", "owner", "defect_type")
+    qs = search_filter(qs, request, ["ncr_number", "issue", "production_order__production_id"])
+    qs = apply_choice_filters(qs, request, {
+        "status": "status", "process": "process__code", "severity": "severity",
+    })
+
+    export = export_dispatch(
+        request, filename="ncr-report", title="NCR Report",
+        headers=["NCR No.", "Production ID", "Process", "Issue", "Qty", "Severity",
+                 "Owner", "Due Date", "Status"],
+        rows=[(n.ncr_number, n.production_id, n.process.name if n.process else "",
+               n.issue, n.quantity, n.get_severity_display(),
+               n.owner.full_name if n.owner else "", n.due_date or "",
+               n.get_status_display()) for n in qs],
+    )
+    if export:
+        return export
+
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/q_ncr.html", {
+        "page_obj": page, "querystring": querystring,
+        "statuses": NCRStatus.choices, "processes": Process.objects.active(),
+        "page_title": "NCR",
+        "crumbs": crumbs(("Quality", url("q_inspections")), ("NCR", None)),
+    })
+
+
+@admin_required
+def q_ncr_detail(request, ncr_number):
+    ncr = get_object_or_404(
+        NCR.objects.select_related("production_order", "process", "machine", "owner"),
+        ncr_number=ncr_number,
+    )
+    if request.method == "POST" and request.POST.get("action") == "close":
+        from apps.quality.services import close_ncr
+
+        try:
+            close_ncr(
+                ncr, corrective_action=request.POST.get("corrective_action", ""),
+                preventive_action=request.POST.get("preventive_action", ""),
+                actor=request.user, request=request,
+            )
+            messages.success(request, f"{ncr.ncr_number} closed.")
+            return redirect("portal:q_ncr_detail", ncr_number=ncr.ncr_number)
+        except ValidationError as exc:
+            messages.error(request, "; ".join(exc.messages))
+
+    return render(request, "superadmin/q_ncr_detail.html", {
+        "ncr": ncr,
+        "page_title": ncr.ncr_number,
+        "crumbs": crumbs(("Quality", url("q_inspections")), ("NCR", url("q_ncr")),
+                         (ncr.ncr_number, None)),
+    })
+
+
+@admin_required
+def q_ncr_create(request):
+    error = ""
+    if request.method == "POST":
+        from apps.quality.services import create_ncr
+
+        order = ProductionOrder.objects.filter(
+            production_id=(request.POST.get("production_id") or "").strip().upper()
+        ).first()
+        issue = (request.POST.get("issue") or "").strip()
+        if not issue:
+            error = "Describe the issue."
+        else:
+            ncr = create_ncr(
+                issue=issue,
+                quantity=int(request.POST.get("quantity") or 0),
+                production_order=order,
+                process=Process.objects.filter(pk=request.POST.get("process")).first(),
+                machine=Machine.objects.filter(pk=request.POST.get("machine")).first(),
+                defect_type=DefectType.objects.filter(pk=request.POST.get("defect_type")).first(),
+                severity=request.POST.get("severity") or Severity.MAJOR,
+                owner=User.objects.filter(pk=request.POST.get("owner")).first(),
+                due_date=request.POST.get("due_date") or None,
+                root_cause=request.POST.get("root_cause", ""),
+                containment_action=request.POST.get("containment_action", ""),
+                actor=request.user, request=request,
+            )
+            messages.success(request, f"{ncr.ncr_number} raised.")
+            return redirect("portal:q_ncr_detail", ncr_number=ncr.ncr_number)
+
+    return render(request, "superadmin/q_ncr_create.html", {
+        "error": error,
+        "processes": Process.objects.active(),
+        "machines": Machine.objects.active().select_related("process"),
+        "defect_types": DefectType.objects.active().select_related("process"),
+        "severities": Severity.choices,
+        "owners": User.objects.filter(is_active=True).order_by("employee_id"),
+        "page_title": "New NCR",
+        "crumbs": crumbs(("Quality", url("q_inspections")), ("NCR", url("q_ncr")), ("New NCR", None)),
+    })
+
+
+@admin_required
+def q_rework(request):
+    qs = Rework.objects.select_related("production_order", "process", "operator")
+    qs = search_filter(qs, request, ["reference_no", "reason", "production_order__production_id"])
+    qs = apply_choice_filters(qs, request, {"status": "status", "process": "process__code"})
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/q_rework.html", {
+        "page_obj": page, "querystring": querystring,
+        "processes": Process.objects.active(),
+        "page_title": "Rework",
+        "crumbs": crumbs(("Quality", url("q_inspections")), ("Rework", None)),
+    })
+
+
+@admin_required
+def q_rejection(request):
+    qs = Rejection.objects.select_related("production_order", "process", "reason")
+    qs = search_filter(qs, request, ["reference_no", "production_order__production_id"])
+    qs = apply_choice_filters(qs, request, {"status": "status", "process": "process__code"})
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/q_rejection.html", {
+        "page_obj": page, "querystring": querystring,
+        "processes": Process.objects.active(),
+        "page_title": "Rejection",
+        "crumbs": crumbs(("Quality", url("q_inspections")), ("Rejection", None)),
+    })
+
+
+@admin_required
+def q_capa(request):
+    qs = CAPA.objects.select_related("ncr", "owner")
+    qs = search_filter(qs, request, ["capa_number", "title"])
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/q_capa.html", {
+        "page_obj": page, "querystring": querystring,
+        "page_title": "CAPA",
+        "crumbs": crumbs(("Quality", url("q_inspections")), ("CAPA", None)),
+    })
+
+
+# ==========================================================================
+# Inventory
+# ==========================================================================
+@admin_required
+def inv_index(request):
+    tab = request.GET.get("tab", "raw")
+    context = {
+        "tab": tab, "page_title": "Inventory",
+        "crumbs": crumbs(("Inventory", None)),
+        "levels": selectors.inventory_levels(),
+    }
+
+    if tab == "wip":
+        qs = selectors.wip_summary()
+    elif tab == "fg":
+        qs = FinishedGoods.objects.select_related("production_order", "product", "batch", "location")
+    elif tab == "movements":
+        qs = StockMovement.objects.select_related("material", "product", "production_order")
+    elif tab == "batches":
+        qs = BatchLot.objects.select_related("material", "product", "supplier")
+    else:
+        qs = RawMaterial.objects.select_related("supplier").order_by("material_code")
+        qs = search_filter(qs, request, ["material_code", "name"])
+
+    page, querystring = paginate(request, qs)
+    context.update({"page_obj": page, "querystring": querystring})
+    return render(request, "superadmin/inventory.html", context)
+
+
+# ==========================================================================
+# PDI & Dispatch (Super Admin view)
+# ==========================================================================
+@admin_required
+def sa_pdi(request):
+    tab = request.GET.get("tab", "orders")
+    if tab == "inspection":
+        qs = PDIOrder.objects.select_related("production_order", "product").filter(
+            inspection__isnull=False
+        )
+    elif tab == "planning":
+        qs = DispatchOrder.objects.select_related("customer", "transporter")
+    elif tab == "packing":
+        qs = PackingOrder.objects.select_related("production_order", "product")
+    elif tab == "shipment":
+        qs = DispatchOrder.objects.select_related("customer").filter(shipment__isnull=False)
+    elif tab == "documents":
+        qs = Document.objects.filter(document_type__in=[
+            DocumentType.PDI_DOC, DocumentType.PACKING_DOC, DocumentType.DISPATCH_DOC,
+            DocumentType.CERTIFICATE, DocumentType.CUSTOMER_DOC,
+        ])
+    else:
+        qs = PDIOrder.objects.select_related("production_order", "product", "customer")
+
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/pdi.html", {
+        "tab": tab, "page_obj": page, "querystring": querystring,
+        "page_title": "PDI & Dispatch",
+        "crumbs": crumbs(("PDI & Dispatch", None)),
+    })
+
+
+# ==========================================================================
+# Document control
+# ==========================================================================
+@admin_required
+def doc_control(request):
+    tab = request.GET.get("tab", "all")
+    type_map = {
+        "sops": [DocumentType.SOP],
+        "wi": [DocumentType.WORK_INSTRUCTION],
+        "drawings": [DocumentType.DRAWING],
+        "quality": [DocumentType.QUALITY_STANDARD, DocumentType.CONTROL_PLAN,
+                    DocumentType.PFMEA, DocumentType.PFD],
+    }
+    qs = Document.objects.select_related("product", "process", "approved_by", "production_order")
+    if tab in type_map:
+        qs = qs.filter(document_type__in=type_map[tab])
+    elif tab == "revisions":
+        qs = qs.filter(revision_history__isnull=False).distinct()
+
+    qs = search_filter(qs, request, ["document_id", "title"])
+    qs = apply_choice_filters(request=request, queryset=qs, mapping={
+        "status": "approval_status", "type": "document_type",
+        "production_id": "production_order__production_id",
+    })
+
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/documents.html", {
+        "tab": tab, "page_obj": page, "querystring": querystring,
+        "doc_types": DocumentType.choices, "statuses": ApprovalStatus.choices,
+        "production_orders": ProductionOrder.objects.order_by("-created_at")[:50],
+        "page_title": "Document Control",
+        "crumbs": crumbs(("Document Control", None)),
+    })
+
+
+@admin_required
+def doc_detail(request, document_id):
+    document = get_object_or_404(
+        Document.objects.select_related("product", "process", "approved_by"),
+        document_id=document_id,
+    )
+    if request.method == "POST":
+        from apps.documents.services import approve_document, reject_document, submit_for_approval
+
+        if not is_super_admin(request.user) and not request.user.has_role(RoleCode.QUALITY_USER):
+            raise PermissionDenied("Only authorised users may approve documents.")
+        action = request.POST.get("action")
+        comments = request.POST.get("comments", "")
+        if action == "approve":
+            approve_document(document, approver=request.user, comments=comments, request=request)
+            messages.success(request, f"{document.document_id} approved.")
+        elif action == "reject":
+            reject_document(document, approver=request.user, comments=comments, request=request)
+            messages.warning(request, f"{document.document_id} rejected.")
+        elif action == "submit":
+            submit_for_approval(document, actor=request.user, request=request, comments=comments)
+            messages.info(request, f"{document.document_id} submitted for approval.")
+        return redirect("portal:doc_detail", document_id=document.document_id)
+
+    return render(request, "superadmin/document_detail.html", {
+        "document": document,
+        "revisions": document.revision_history.all(),
+        "approvals": document.approvals.select_related("approver"),
+        "page_title": document.title,
+        "crumbs": crumbs(("Document Control", url("doc_control")), (document.document_id, None)),
+    })
+
+
+@admin_required
+def doc_upload(request):
+    from apps.core.utils import next_sequence
+    from apps.documents.validators import validate_upload
+
+    error = ""
+    if request.method == "POST":
+        upload = request.FILES.get("file")
+        title = (request.POST.get("title") or "").strip()
+        doc_type = request.POST.get("document_type")
+        if not title or not doc_type:
+            error = "Title and document type are required."
+        else:
+            try:
+                if upload:
+                    validate_upload(upload)
+                document = Document.objects.create(
+                    document_id=(request.POST.get("document_id") or "").strip()
+                    or next_sequence(Document, "document_id", "DOC"),
+                    title=title,
+                    document_type=doc_type,
+                    revision=request.POST.get("revision") or "01",
+                    description=request.POST.get("description", ""),
+                    product=Product.objects.filter(pk=request.POST.get("product")).first(),
+                    process=Process.objects.filter(pk=request.POST.get("process")).first(),
+                    component=ProductComponent.objects.filter(
+                        pk=request.POST.get("component")
+                    ).first(),
+                    production_order=ProductionOrder.objects.filter(
+                        pk=request.POST.get("production_order")
+                    ).first(),
+                    file=upload,
+                    created_by=request.user,
+                )
+                from apps.audit.services import record_audit
+
+                record_audit(action=AuditAction.CREATE, module="Document Control",
+                             obj=document, user=request.user, request=request)
+                messages.success(request, f"{document.document_id} uploaded as a draft.")
+                return redirect("portal:doc_detail", document_id=document.document_id)
+            except ValidationError as exc:
+                error = "; ".join(exc.messages)
+
+    return render(request, "superadmin/document_upload.html", {
+        "error": error, "doc_types": DocumentType.choices,
+        "products": Product.objects.active(), "processes": Process.objects.active(),
+        "page_title": "Add Document",
+        "crumbs": crumbs(("Document Control", url("doc_control")), ("Add Document", None)),
+    })
+
+
+# ==========================================================================
+# Maintenance
+# ==========================================================================
+@admin_required
+def maint_index(request):
+    tab = request.GET.get("tab", "requests")
+    if tab == "history":
+        qs = MaintenanceHistory.objects.select_related("machine", "performed_by")
+    elif tab == "machines":
+        qs = Machine.objects.select_related("process").order_by("next_maintenance")
+    else:
+        qs = MaintenanceRequest.objects.select_related("machine", "assigned_technician")
+        qs = apply_choice_filters(qs, request, {"status": "status", "type": "request_type"})
+
+    page, querystring = paginate(request, qs)
+    return render(request, "superadmin/maintenance.html", {
+        "tab": tab, "page_obj": page, "querystring": querystring,
+        "summary": selectors.machine_status_summary(),
+        "page_title": "Maintenance",
+        "crumbs": crumbs(("Maintenance", None)),
+    })
+
+
+# ==========================================================================
+# HR & Access
+# ==========================================================================
+@role_required(RoleCode.SUPER_ADMIN)
+def hr_users(request):
+    qs = User.objects.prefetch_related("role_assignments__role").select_related(
+        "profile__department", "profile__process", "profile__machine", "profile__plant"
+    )
+    qs = search_filter(qs, request, ["employee_id", "first_name", "last_name", "email"])
+    role = request.GET.get("role")
+    if role:
+        qs = qs.filter(role_assignments__role__code=role)
+    active = request.GET.get("active")
+    if active in {"1", "0"}:
+        qs = qs.filter(is_active=active == "1")
+
+    page, querystring = paginate(request, qs.distinct())
+    from apps.accounts.models import Role
+
+    return render(request, "superadmin/hr_users.html", {
+        "page_obj": page, "querystring": querystring,
+        "roles": Role.objects.all(),
+        "page_title": "HR & Access",
+        "crumbs": crumbs(("HR & Access", None)),
+    })
+
+
+@role_required(RoleCode.SUPER_ADMIN)
+def hr_user_form(request, employee_id=None):
+    from apps.accounts.models import Role, UserProfile
+    from apps.accounts.services import assign_roles, create_user, reset_password, set_user_active
+    from apps.organizations.models import Department, Organization, Plant, Shift
+
+    instance = get_object_or_404(User, employee_id=employee_id) if employee_id else None
+    error = ""
+
+    if request.method == "POST":
+        data = request.POST
+        roles = data.getlist("roles")
+        try:
+            if instance is None:
+                password = data.get("password") or ""
+                if len(password) < 8:
+                    raise ValidationError("Password must be at least 8 characters.")
+                instance = create_user(
+                    employee_id=(data.get("employee_id") or "").strip(),
+                    password=password,
+                    first_name=data.get("first_name", ""),
+                    last_name=data.get("last_name", ""),
+                    email=data.get("email", ""),
+                    phone=data.get("phone", ""),
+                    roles=roles,
+                    organization=Organization.objects.first(),
+                    plant=Plant.objects.filter(pk=data.get("plant")).first(),
+                    department=Department.objects.filter(pk=data.get("department")).first(),
+                    process=Process.objects.filter(pk=data.get("process")).first(),
+                    machine=Machine.objects.filter(pk=data.get("machine")).first(),
+                    shift=Shift.objects.filter(pk=data.get("shift")).first(),
+                    designation=data.get("designation", ""),
+                    actor=request.user, request=request,
+                )
+                messages.success(request, f"User {instance.employee_id} created.")
+            else:
+                instance.first_name = data.get("first_name", "")
+                instance.last_name = data.get("last_name", "")
+                instance.email = data.get("email", "")
+                instance.phone = data.get("phone", "")
+                instance.save()
+                assign_roles(instance, roles, actor=request.user, request=request)
+                profile, _ = UserProfile.objects.get_or_create(user=instance)
+                profile.plant = Plant.objects.filter(pk=data.get("plant")).first()
+                profile.department = Department.objects.filter(pk=data.get("department")).first()
+                profile.process = Process.objects.filter(pk=data.get("process")).first()
+                profile.machine = Machine.objects.filter(pk=data.get("machine")).first()
+                profile.shift = Shift.objects.filter(pk=data.get("shift")).first()
+                profile.designation = data.get("designation", "")
+                profile.save()
+                if data.get("password"):
+                    reset_password(instance, data["password"], actor=request.user, request=request)
+                set_user_active(instance, data.get("is_active") == "on",
+                                actor=request.user, request=request)
+                messages.success(request, f"User {instance.employee_id} updated.")
+            return redirect("portal:hr_users")
+        except ValidationError as exc:
+            error = "; ".join(exc.messages)
+        except Exception as exc:  # pragma: no cover - surfaced to the admin
+            error = str(exc)
+
+    return render(request, "superadmin/hr_user_form.html", {
+        "instance": instance, "error": error,
+        "roles": Role.objects.all(),
+        "plants": Plant.objects.active(), "departments": Department.objects.active(),
+        "processes": Process.objects.active(), "machines": Machine.objects.active(),
+        "shifts": Shift.objects.active(),
+        "assigned_roles": instance.role_codes if instance else [],
+        "page_title": "Edit User" if instance else "Create User",
+        "crumbs": crumbs(("HR & Access", url("hr_users")),
+                         ("Edit User" if instance else "Create User", None)),
+    })
+
+
+# ==========================================================================
+# Reports & analytics
+# ==========================================================================
+REPORT_TABS = [
+    ("production", "Production"), ("quality", "Quality"), ("inventory", "Inventory"),
+    ("dispatch", "Dispatch"), ("oee", "OEE"), ("cost", "Cost"),
+]
+
+
+@admin_required
+def reports_index(request):
+    tab = request.GET.get("tab", "production")
+    process = Process.objects.filter(code=(request.GET.get("process") or "").upper()).first()
+
+    context = {
+        "tab": tab, "report_tabs": REPORT_TABS,
+        "processes": Process.objects.active(),
+        "selected_process": process,
+        "page_title": "Reports & Analytics",
+        "crumbs": crumbs(("Reports & Analytics", None)),
+    }
+
+    if tab == "quality":
+        quality = selectors.quality_analysis(process)
+        context["quality"] = quality
+        context["quality_json"] = json.dumps({
+            "labels": ["Accepted", "Rework", "Rejected", "Under Inspection"],
+            "values": [quality["accepted"], quality["rework"], quality["rejected"],
+                       quality["under_inspection"]],
+            "colors": ["#16A34A", "#F59E0B", "#EF4444", "#2563EB"],
+        })
+        context["rows"] = Inspection.objects.select_related(
+            "production_order", "process", "inspector"
+        )[:40]
+    elif tab == "inventory":
+        context["levels"] = selectors.inventory_levels()
+        context["rows"] = RawMaterial.objects.order_by("material_code")[:80]
+    elif tab == "dispatch":
+        pdi = selectors.pdi_dashboard()
+        context["pdi"] = pdi
+        context["trend_json"] = json.dumps({
+            "labels": pdi["pdi_trend"]["labels"],
+            "target": pdi["pdi_trend"]["pdi_completed"],
+            "actual": pdi["pdi_trend"]["dispatched"],
+        })
+        context["rows"] = DispatchOrder.objects.select_related("customer")[:40]
+    elif tab == "oee":
+        context["oee"] = selectors.oee(process)
+        context["machines"] = selectors.machine_utilisation(process, days=30)
+    elif tab == "cost":
+        context["rows"] = (
+            ProductionOrder.objects.select_related("product")
+            .annotate(reject_total=Sum("counts__reject_quantity"),
+                      rework_total=Sum("counts__rework_quantity"))
+            .order_by("-created_at")[:40]
+        )
+    else:
+        trend = selectors.production_trend(process, months=6)
+        context["trend_json"] = json.dumps({
+            "labels": trend["labels"], "target": trend["target"], "actual": trend["actual"],
+        })
+        context["rows"] = ProductionOrder.objects.select_related(
+            "product", "current_process"
+        ).order_by("-created_at")[:40]
+
+    export = None
+    if tab == "production":
+        export = export_dispatch(
+            request, filename="production-report", title="Production Report",
+            headers=["Production ID", "Product", "Target", "Completed", "Status"],
+            rows=[(o.production_id, o.product.name, o.target_quantity,
+                   o.completed_quantity, o.get_status_display()) for o in context["rows"]],
+        )
+    if export:
+        return export
+
+    return render(request, "superadmin/reports.html", context)
+
+
+# ==========================================================================
+# Workflow engine / audit / settings
+# ==========================================================================
+@role_required(RoleCode.SUPER_ADMIN)
+def workflow_engine(request):
+    return render(request, "superadmin/workflow.html", {
+        "workflows": Workflow.objects.prefetch_related("steps__approver_role"),
+        "transitions": StateTransition.objects.select_related("requires_role"),
+        "overrides": GateOverride.objects.select_related(
+            "production_order", "overridden_by", "production_process__process"
+        )[:30],
+        "statuses": ProductionOrderStatus.choices,
+        "page_title": "Workflow Engine",
+        "crumbs": crumbs(("Workflow Engine", None)),
+    })
+
+
+@role_required(RoleCode.SUPER_ADMIN)
+def audit_log(request):
+    qs = AuditLog.objects.select_related("user")
+    qs = search_filter(qs, request, ["object_label", "production_id", "reason", "module"])
+    qs = apply_choice_filters(qs, request, {
+        "action": "action", "module": "module", "user": "user_id",
+    })
+    date_from = request.GET.get("from")
+    date_to = request.GET.get("to")
+    if date_from:
+        qs = qs.filter(timestamp__date__gte=date_from)
+    if date_to:
+        qs = qs.filter(timestamp__date__lte=date_to)
+
+    export = export_dispatch(
+        request, filename="audit-trail", title="Audit Trail",
+        headers=["Timestamp", "User", "Role", "IP", "Action", "Module", "Object",
+                 "Production ID", "Reason"],
+        rows=[(a.timestamp.strftime("%Y-%m-%d %H:%M:%S"), a.user_display, a.role,
+               a.ip_address or "", a.get_action_display(), a.module, a.object_label,
+               a.production_id, a.reason) for a in qs[:5000]],
+    )
+    if export:
+        return export
+
+    page, querystring = paginate(request, qs, per_page=50)
+    return render(request, "superadmin/audit.html", {
+        "page_obj": page, "querystring": querystring,
+        "actions": AuditAction.choices,
+        "modules": AuditLog.objects.values_list("module", flat=True).distinct().order_by("module"),
+        "page_title": "Audit & Compliance",
+        "crumbs": crumbs(("Audit & Compliance", None)),
+    })
+
+
+@role_required(RoleCode.SUPER_ADMIN)
+def system_settings(request):
+    from django.conf import settings as dj_settings
+
+    from apps.accounts.models import Role
+    from apps.organizations.models import Organization, Plant, Shift
+
+    return render(request, "superadmin/settings.html", {
+        "organization": Organization.objects.first(),
+        "plants": Plant.objects.select_related("organization"),
+        "shifts": Shift.objects.select_related("plant"),
+        "roles": Role.objects.prefetch_related("permissions"),
+        "processes": Process.objects.all(),
+        "system_status": selectors.system_status(),
+        "config": {
+            "Time zone": dj_settings.TIME_ZONE,
+            "Session timeout": f"{dj_settings.SESSION_COOKIE_AGE // 60} minutes",
+            "Max upload size": f"{dj_settings.MAX_UPLOAD_SIZE_MB} MB",
+            "Allowed upload types": ", ".join(dj_settings.ALLOWED_UPLOAD_EXTENSIONS),
+            "File storage": dj_settings.STORAGES["default"]["BACKEND"].rsplit(".", 1)[-1],
+            "Database": dj_settings.DATABASES["default"]["ENGINE"].rsplit(".", 1)[-1],
+        },
+        "page_title": "System Settings",
+        "crumbs": crumbs(("System Settings", None)),
+    })

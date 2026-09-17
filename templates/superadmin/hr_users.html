@@ -1,0 +1,38 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}{% endblock %}
+{% block actions %}<a class="btn btn-primary btn-sm" href="{% url 'portal:hr_user_create' %}">{% icon "plus" 14 %} Create User</a>{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search employee ID, name, email..."></div>
+  <select name="role" onchange="this.form.submit()"><option value="">All Roles</option>
+    {% for r in roles %}<option value="{{ r.code }}" {% if request.GET.role == r.code %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select>
+  <select name="active" onchange="this.form.submit()">
+    <option value="">All</option>
+    <option value="1" {% if request.GET.active == "1" %}selected{% endif %}>Active</option>
+    <option value="0" {% if request.GET.active == "0" %}selected{% endif %}>Disabled</option>
+  </select>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th></th><th>Employee ID</th><th>Name</th><th>Role</th><th>Department</th><th>Process</th>
+<th>Machine</th><th>Shift</th><th>Email</th><th>Status</th><th></th>
+{% endblock %}
+{% block tbody %}
+{% for u in page_obj %}
+<tr>
+  <td><div class="avatar" style="width:28px;height:28px;font-size:10px">{{ u.full_name|initials }}</div></td>
+  <td class="mono t-strong">{{ u.employee_id }}</td>
+  <td>{{ u.full_name }}</td>
+  <td>{{ u.role_label }}</td>
+  <td>{{ u.profile.department.name|default:"&ndash;" }}</td>
+  <td>{{ u.profile.process.name|default:"&ndash;" }}</td>
+  <td class="mono">{{ u.profile.machine.machine_id|default:"&ndash;" }}</td>
+  <td>{{ u.profile.shift.name|default:"&ndash;" }}</td>
+  <td class="t-xs">{{ u.email|dash }}</td>
+  <td>{% if u.is_active %}{% badge "PASS" "Active" %}{% else %}{% badge "FAIL" "Disabled" %}{% endif %}</td>
+  <td><a class="btn btn-sm" href="{% url 'portal:hr_user_edit' u.employee_id %}">Edit</a></td>
+</tr>
+{% empty %}<tr><td colspan="11"><div class="empty">No users found.</div></td></tr>{% endfor %}
+{% endblock %}

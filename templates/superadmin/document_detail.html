@@ -1,0 +1,89 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}{{ document.document_id }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div><div class="row"><span class="page-title">{{ document.title }}</span>{% badge document.approval_status %}</div>
+    <div class="page-sub">{{ document.document_id }} &middot; {{ document.get_document_type_display }} &middot; Rev {{ document.revision }}</div></div>
+  <div class="row">{% if document.file %}<a class="btn btn-sm" href="{{ document.file.url }}" download>{% icon "download" 14 %} Download</a>{% endif %}</div>
+</div>
+
+<div class="grid grid-2-1">
+  <div class="card">
+    <div class="card-head">{% icon "eye" 16 %}<h3>Preview</h3></div>
+    <div class="card-body">
+      <div class="doc-viewer">
+        {% if document.file and document.is_previewable %}
+          {% if document.extension == ".pdf" %}
+            <iframe src="{{ document.file.url }}" style="height:520px" title="{{ document.title }}"></iframe>
+          {% else %}
+            <img src="{{ document.file.url }}" alt="{{ document.title }}">
+          {% endif %}
+        {% elif document.file %}
+          <div style="text-align:center">{% icon "file-text" 34 %}
+            <div class="t-muted t-xs mt-14">{{ document.file_name }} ({{ document.size_label }})<br>
+            Preview is not available for this format &mdash; download to view.</div></div>
+        {% else %}
+          <div class="t-muted">No file attached.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card"><div class="card-head">{% icon "info" 16 %}<h3>Document Details</h3></div>
+      <div class="card-body"><dl class="kv">
+        <dt>Document ID</dt><dd class="mono">{{ document.document_id }}</dd>
+        <dt>Type</dt><dd>{{ document.get_document_type_display }}</dd>
+        <dt>Revision</dt><dd>{{ document.revision }}</dd>
+        <dt>Effective Date</dt><dd>{{ document.effective_date|date:"d/m/Y"|dash }}</dd>
+        <dt>Product</dt><dd>{{ document.product.name|default:"&ndash;" }}</dd>
+        <dt>Process</dt><dd>{{ document.process.name|default:"&ndash;" }}</dd>
+        <dt>Uploaded By</dt><dd>{{ document.created_by.full_name|default:"&ndash;" }}</dd>
+        <dt>Approved By</dt><dd>{{ document.approved_by.full_name|default:"&ndash;" }}</dd>
+        <dt>File</dt><dd class="t-xs">{{ document.file_name|dash }} {% if document.file_size %}({{ document.size_label }}){% endif %}</dd>
+        <dt>Created</dt><dd>{{ document.created_at|date:"d/m/Y H:i" }}</dd>
+        <dt>Updated</dt><dd>{{ document.updated_at|date:"d/m/Y H:i" }}</dd>
+      </dl></div>
+    </div>
+
+    <div class="card"><div class="card-head">{% icon "badge-check" 16 %}<h3>Approval</h3></div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          <div class="field"><label for="comments">Comments</label><textarea id="comments" name="comments"></textarea></div>
+          <div class="row">
+            {% if document.approval_status == "DRAFT" %}
+              <button class="btn btn-blue" name="action" value="submit" type="submit">Submit for Approval</button>
+            {% endif %}
+            <button class="btn btn-primary" name="action" value="approve" type="submit">Approve</button>
+            <button class="btn btn-danger" name="action" value="reject" type="submit">Reject</button>
+          </div>
+          <div class="help mt-14">Operators only ever see approved, effective revisions.</div>
+        </form>
+      </div>
+      {% if approvals %}
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>Decision</th><th>Approver</th><th>When</th><th>Comments</th></tr></thead>
+        <tbody>{% for a in approvals %}
+          <tr><td>{% badge a.decision %}</td><td>{{ a.approver.full_name|default:"&ndash;" }}</td>
+            <td>{{ a.decided_at|date:"d/m/Y H:i"|dash }}</td><td class="t-xs">{{ a.comments|dash }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      {% endif %}
+    </div>
+
+    {% if revisions %}
+    <div class="card"><div class="card-head">{% icon "history" 16 %}<h3>Revision History</h3></div>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>Revision</th><th>Superseded</th><th>Change Note</th></tr></thead>
+        <tbody>{% for r in revisions %}
+          <tr><td class="t-strong">Rev {{ r.revision }}</td><td>{{ r.superseded_at|date:"d/m/Y"|dash }}</td>
+            <td class="t-xs">{{ r.change_note|dash }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

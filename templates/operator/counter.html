@@ -1,0 +1,55 @@
+{% extends "operator/base.html" %}{% load icons budve %}
+{% block title %}Production Counter{% endblock %}
+{% block content %}
+<div class="crumbs">
+  <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_product' order.production_id %}">{{ order.production_id }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_operations' order.production_id component.part_number %}">{{ component.part_number }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">{{ process.name }}</span>
+</div>
+
+<div class="card" data-counter style="max-width:760px;margin:0 auto">
+  <div class="card-head">{% icon "calculator" 16 %}<h3>Production Counter</h3>
+    <div class="spacer"></div><span class="t-xs t-muted">{{ component.part_number }} &middot; {{ process.name }}</span></div>
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+
+      <div class="counter-grid mb-14">
+        <div class="counter-tile ct-input"><div class="l">Input</div>
+          <input type="number" min="0" name="input_quantity" data-count="input" value="100"
+                 style="text-align:center;font-size:24px;font-weight:760;border:none;background:transparent;color:inherit"></div>
+        <div class="counter-tile ct-good"><div class="l">Good</div>
+          <div class="v" data-mirror="good">0</div>
+          <input type="hidden" name="good_quantity" data-count="good" value="0"></div>
+        <div class="counter-tile ct-rework"><div class="l">Rework</div>
+          <input type="number" min="0" name="rework_quantity" data-count="rework" value="0"
+                 style="text-align:center;font-size:24px;font-weight:760;border:none;background:transparent;color:inherit"></div>
+        <div class="counter-tile ct-reject"><div class="l">Reject</div>
+          <input type="number" min="0" name="reject_quantity" data-count="reject" value="0"
+                 style="text-align:center;font-size:24px;font-weight:760;border:none;background:transparent;color:inherit"></div>
+        <div class="counter-tile ct-pending"><div class="l">Pending</div>
+          <input type="number" min="0" name="pending_quantity" data-count="pending" value="0"
+                 style="text-align:center;font-size:24px;font-weight:760;border:none;background:transparent;color:inherit"></div>
+      </div>
+
+      <div class="stepper-count">
+        <button class="pmbtn" type="button" data-step="-1" data-step-target="good" aria-label="Decrease good count">&minus;</button>
+        <div class="big-count"><div><span data-mirror="good">0</span><small>Good Count</small></div></div>
+        <button class="pmbtn" type="button" data-step="1" data-step-target="good" aria-label="Increase good count">+</button>
+      </div>
+
+      <div class="reconcile bad mb-14" data-reconcile></div>
+
+      <div class="field"><label for="remarks">Remarks</label>
+        <input type="text" id="remarks" name="remarks" placeholder="Optional"></div>
+
+      <button class="btn btn-primary btn-block btn-lg" type="submit" data-count-submit>Submit Count</button>
+      <div class="help mt-14" style="text-align:center">
+        Input must equal Good + Rework + Reject + Pending. The server validates this again before saving.
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

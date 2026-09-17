@@ -1,0 +1,61 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}PDI Approval {{ pdi.pdi_id }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div><div class="row"><span class="page-title">PDI Approval &mdash; {{ pdi.pdi_id }}</span>{% badge pdi.status pdi.get_status_display %}</div>
+    <div class="page-sub">{{ pdi.production_id }} &middot; {{ pdi.product.name }}</div></div>
+</div>
+
+<div class="grid grid-1-2">
+  <div class="card">
+    <div class="card-head">{% icon "info" 16 %}<h3>PDI Summary</h3></div>
+    <div class="card-body"><dl class="kv">
+      <dt>PDI ID</dt><dd class="mono">{{ pdi.pdi_id }}</dd>
+      <dt>Production ID</dt><dd class="mono">{{ pdi.production_id }}</dd>
+      <dt>Product</dt><dd>{{ pdi.product.name }}</dd>
+      <dt>Quantity</dt><dd>{{ pdi.quantity }}</dd>
+      <dt>Inspection Date</dt><dd>{{ inspection.inspection_date|date:"d/m/Y"|dash }}</dd>
+      <dt>Inspection Result</dt><dd>{% if inspection.result %}{% badge inspection.result %}{% else %}&ndash;{% endif %}</dd>
+      <dt>Remarks</dt><dd class="t-xs">{{ inspection.remarks|dash }}</dd>
+    </dl></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "badge-check" 16 %}<h3>Approval Workflow</h3></div>
+    <div class="card-body">
+      <div class="timeline">
+        {% for a in approvals %}
+        <div class="tl-row">
+          <div class="tl-rail">
+            <div class="tl-node {% if a.is_complete %}done{% endif %}">{% if a.is_complete %}{% icon "check" 11 %}{% endif %}</div>
+            {% if not forloop.last %}<div class="tl-stem {% if a.is_complete %}done{% endif %}"></div>{% endif %}
+          </div>
+          <div class="tl-body">
+            <div class="tl-title">{{ a.get_step_display }}</div>
+            <div class="tl-meta">
+              {% if a.is_complete %}{{ a.decided_at|date:"d/m/Y h:i A" }}{% if a.actor_label %} &middot; {{ a.actor_label }}{% endif %}
+              {% else %}Pending{% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="divider"></div>
+      <form method="post">
+        {% csrf_token %}
+        <div class="field"><label for="comments">Comments</label><textarea id="comments" name="comments"></textarea></div>
+        <div class="row">
+          <button class="btn btn-blue" name="action" value="review" type="submit">Mark Reviewed</button>
+          <div class="spacer"></div>
+          <button class="btn btn-primary" name="action" value="approve" type="submit">Approve</button>
+          <button class="btn btn-danger" name="action" value="reject" type="submit">Reject</button>
+        </div>
+        <div class="help mt-14">Approval is refused server-side unless the inspection result is PASS.
+          Packing cannot start without an approved PDI, and dispatch cannot start without completed packing.</div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

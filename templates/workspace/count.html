@@ -1,0 +1,90 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Production Count{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div>
+  <div class="page-title">Production Count ({{ process.name }})</div>
+  {% if order %}<div class="page-sub">{{ order.production_id }} &nbsp;|&nbsp; {{ order.product.name }}</div>{% endif %}
+</div></div>
+
+<div class="card" style="max-width:900px" data-counter>
+  <div class="card-head">{% icon "calculator" 16 %}<h3>Submit Production Count</h3></div>
+  <div class="card-body">
+    {% if not order %}
+      <div class="empty"><div class="big">No production order selected</div>
+        Enter or scan a Production ID first.
+        <div class="mt-14"><a class="btn btn-primary btn-sm" href="{% url 'portal:ws_enter_id' process.slug %}">Enter Production ID</a></div></div>
+    {% else %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="field" style="max-width:420px">
+        <label for="production_id">Production ID</label>
+        <select id="production_id" name="production_id" onchange="window.location='?pid='+this.value">
+          {% for o in orders %}
+            <option value="{{ o.production_id }}" {% if o.pk == order.pk %}selected{% endif %}>{{ o.production_id }} &mdash; {{ o.product.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="counter-grid mb-14">
+        <div class="counter-tile ct-input"><div class="l">Input Quantity</div>
+          <input class="input" type="number" min="0" name="input_quantity" data-count="input"
+                 value="{{ pp.production_order.target_quantity|default:0 }}" style="text-align:center;font-size:20px;font-weight:700;border:none;background:transparent"></div>
+        <div class="counter-tile ct-good"><div class="l">Good Quantity</div>
+          <input class="input" type="number" min="0" name="good_quantity" data-count="good" value="0"
+                 style="text-align:center;font-size:20px;font-weight:700;border:none;background:transparent"></div>
+        <div class="counter-tile ct-reject"><div class="l">Rejected Quantity</div>
+          <input class="input" type="number" min="0" name="reject_quantity" data-count="reject" value="0"
+                 style="text-align:center;font-size:20px;font-weight:700;border:none;background:transparent"></div>
+        <div class="counter-tile ct-rework"><div class="l">Rework Quantity</div>
+          <input class="input" type="number" min="0" name="rework_quantity" data-count="rework" value="0"
+                 style="text-align:center;font-size:20px;font-weight:700;border:none;background:transparent"></div>
+        <div class="counter-tile ct-pending"><div class="l">Pending Quantity</div>
+          <input class="input" type="number" min="0" name="pending_quantity" data-count="pending" value="0"
+                 style="text-align:center;font-size:20px;font-weight:700;border:none;background:transparent"></div>
+      </div>
+
+      <div class="reconcile ok mb-14" data-reconcile>Input = Good + Rework + Reject + Pending</div>
+
+      <div class="grid grid-3">
+        <div class="field"><label for="machine">Machine</label><select id="machine" name="machine">
+          {% for m in machines %}<option value="{{ m.pk }}" {% if pp.machine_id == m.pk %}selected{% endif %}>{{ m.machine_id }} &ndash; {{ m.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="operator">Operator</label><select id="operator" name="operator">
+          <option value="">&ndash;</option>
+          {% for o in operators %}<option value="{{ o.pk }}">{{ o.full_name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="shift">Shift</label><select id="shift" name="shift">
+          <option value="">&ndash;</option>
+          {% for s in shifts %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="start_time">Start Time</label><input type="time" id="start_time" name="start_time" value="09:00"></div>
+        <div class="field"><label for="end_time">End Time</label><input type="time" id="end_time" name="end_time" value="16:30"></div>
+        <div class="field"><label for="count_date">Date</label><input type="date" id="count_date" name="count_date" value="{{ today|date:'Y-m-d' }}"></div>
+      </div>
+
+      {% if process.tracks_consumables %}
+      <div class="divider"></div>
+      <div class="lbl">Paint Consumption</div>
+      <div class="grid grid-4">
+        <div class="field"><label for="paint_batch">Paint Batch</label>
+          <input type="text" id="paint_batch" name="paint_batch" placeholder="PB-2026-014"></div>
+        <div class="field"><label>Primer (L)</label><input type="number" step="0.1" min="0" name="consume_primer"></div>
+        <div class="field"><label>Top Coat (L)</label><input type="number" step="0.1" min="0" name="consume_top_coat"></div>
+        <div class="field"><label>Thinner (L)</label><input type="number" step="0.1" min="0" name="consume_thinner"></div>
+        <div class="field"><label>Hardener (L)</label><input type="number" step="0.1" min="0" name="consume_hardener"></div>
+      </div>
+      {% endif %}
+
+      <div class="field"><label for="remarks">Remarks</label>
+        <textarea id="remarks" name="remarks" placeholder="{{ process.name }} completed as per plan."></textarea></div>
+
+      <div class="row end">
+        <a class="btn" href="{% url 'portal:ws_history' process.slug %}">Cancel</a>
+        <button class="btn btn-primary" type="submit" data-count-submit>Submit Count</button>
+      </div>
+      <div class="help mt-14">
+        The server re-validates <strong>Input = Good + Rework + Reject + Pending</strong> before anything is written.
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search inspection or Production ID..."></div>
+  <select name="process" onchange="this.form.submit()"><option value="">All Processes</option>
+    {% for pr in processes %}<option value="{{ pr.code }}" {% if request.GET.process == pr.code %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}</select>
+  <select name="status" onchange="this.form.submit()"><option value="">All Status</option>
+    {% for v, l in statuses %}<option value="{{ v }}" {% if request.GET.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th>Inspection No.</th><th>Production ID</th><th>Type</th><th>Process</th><th>Date</th>
+<th>Inspector</th><th class="num">Sample</th><th class="num">Accepted</th><th class="num">Rejected</th><th>Status</th>
+{% endblock %}
+{% block tbody %}
+{% for i in page_obj %}
+<tr>
+  <td class="mono t-strong">{{ i.inspection_no }}</td>
+  <td class="mono"><a href="{% url 'portal:prod_order_detail' i.production_id %}">{{ i.production_id }}</a></td>
+  <td>{{ i.get_inspection_type_display }}</td>
+  <td>{{ i.process.name|dash }}</td>
+  <td>{{ i.inspection_date|date:"d/m/Y" }}</td>
+  <td>{{ i.inspector.full_name|default:"&ndash;" }}</td>
+  <td class="num">{{ i.sample_size }}</td><td class="num">{{ i.accepted_quantity }}</td>
+  <td class="num">{{ i.rejected_quantity }}</td>
+  <td>{% badge i.status i.get_status_display %}</td>
+</tr>
+{% empty %}<tr><td colspan="10"><div class="empty">No inspections recorded.</div></td></tr>{% endfor %}
+{% endblock %}

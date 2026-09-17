@@ -1,0 +1,94 @@
+{% extends "base.html" %}{% load icons budve humanize %}
+{% block title %}PDI Dashboard{% endblock %}
+{% block content %}
+<div class="greeting-card">
+  <div class="greeting-icon">{% icon "clipboard-check" 21 %}</div>
+  <div class="greeting-text">
+    <h2>Good Morning, PDI Supervisor</h2>
+    <p>Ensure Quality Dispatch, Deliver Trust.</p>
+  </div>
+  <div class="greeting-date">
+    <div class="d">{{ today|date:"D, d M Y" }}</div>
+    <div class="t">PDI &amp; Dispatch</div>
+  </div>
+</div>
+
+<div class="grid grid-4 mb-18">
+  {% for k in kpis %}
+    {% include "partials/_kpi.html" with label=k.label value=k.value icon_name=k.icon_name tone=k.tone %}
+  {% endfor %}
+</div>
+
+<div class="grid grid-211 mb-18">
+  <div class="card">
+    <div class="card-head">{% icon "bar-chart-3" 16 %}<h3>PDI Trend (Last 6 Months)</h3></div>
+    <div class="card-body"><div class="chart-box"><canvas data-kind="trend" data-chart='{{ trend_json }}'></canvas></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "truck" 16 %}<h3>Dispatch Status</h3></div>
+    <div class="card-body">
+      <div class="donut-wrap">
+        <div class="donut"><canvas data-kind="donut" data-chart='{{ status_json }}'></canvas>
+          <div class="donut-center"><div><div class="v">{{ data.on_time_rate }}%</div><div class="l">On-Time</div></div></div></div>
+        <div class="legend">
+          <div class="legend-row"><span class="dot dot-green"></span> Delivered <span class="val">{{ data.dispatch_status.delivered }}</span></div>
+          <div class="legend-row"><span class="dot dot-blue"></span> In Transit <span class="val">{{ data.dispatch_status.in_transit }}</span></div>
+          <div class="legend-row"><span class="dot dot-amber"></span> Pending <span class="val">{{ data.dispatch_status.pending }}</span></div>
+          <div class="legend-row"><span class="dot dot-red"></span> Delayed <span class="val">{{ data.dispatch_status.delayed }}</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "ship" 16 %}<h3>Vehicle Dispatch (This Month)</h3></div>
+    <div class="card-body"><div class="bar-list">
+      {% with s=data.dispatch_status %}
+      <div class="bar-row"><span>Delivered</span><div class="bar-track"><div class="bar-fill g" style="width:{{ s.delivered }}%"></div></div><span class="bar-value">{{ s.delivered }}</span></div>
+      <div class="bar-row"><span>In Transit</span><div class="bar-track"><div class="bar-fill" style="width:{{ s.in_transit }}%"></div></div><span class="bar-value">{{ s.in_transit }}</span></div>
+      <div class="bar-row"><span>Pending</span><div class="bar-track"><div class="bar-fill a" style="width:{{ s.pending }}%"></div></div><span class="bar-value">{{ s.pending }}</span></div>
+      <div class="bar-row"><span>Delayed</span><div class="bar-track"><div class="bar-fill r" style="width:{{ s.delayed }}%"></div></div><span class="bar-value">{{ s.delayed }}</span></div>
+      <div class="bar-row"><span>Cancelled</span><div class="bar-track"><div class="bar-fill" style="width:{{ s.cancelled }}%"></div></div><span class="bar-value">{{ s.cancelled }}</span></div>
+      {% endwith %}
+    </div></div>
+  </div>
+</div>
+
+<div class="grid grid-2-1">
+  <div class="card">
+    <div class="card-head">{% icon "sparkles" 16 %}<h3>Quick Actions</h3></div>
+    <div class="card-body">
+      <div class="quick-actions" style="grid-template-columns:repeat(4,1fr)">
+        <a class="qa" href="{% url 'portal:pdi_order_create' %}"><span class="qa-ico kpi-icon i-green">{% icon "clipboard-check" 19 %}</span>Enter PDI</a>
+        <a class="qa" href="{% url 'portal:packing_create' %}"><span class="qa-ico kpi-icon i-blue">{% icon "package" 19 %}</span>Create Packing</a>
+        <a class="qa" href="{% url 'portal:dispatch_create' %}"><span class="qa-ico kpi-icon i-amber">{% icon "truck" 19 %}</span>Plan Dispatch</a>
+        <a class="qa" href="{% url 'portal:pdi_reports' %}"><span class="qa-ico kpi-icon i-teal">{% icon "bar-chart-3" 19 %}</span>View Reports</a>
+      </div>
+      <div class="divider"></div>
+      <div class="grid grid-4">
+        <div><div class="lbl">Total Finished Qty</div><div class="kpi-value" style="font-size:19px">{{ data.finished_goods|intcomma }}</div></div>
+        <div><div class="lbl">Available Qty</div><div class="kpi-value" style="font-size:19px">{{ data.available_goods|intcomma }}</div></div>
+        <div><div class="lbl">Allocated</div><div class="kpi-value" style="font-size:19px">{{ data.allocated_goods|intcomma }}</div></div>
+        <div><div class="lbl">In Dispatch</div><div class="kpi-value" style="font-size:19px">{{ data.in_dispatch|intcomma }}</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "activity" 16 %}<h3>Recent Activities</h3></div>
+    <div class="card-body tight"><div class="activity">
+      {% for a in data.recent_activities %}
+        <div class="activity-row">
+          <div class="activity-ico">{% icon "check" 14 %}</div>
+          <div class="activity-body">
+            <div class="activity-title"><b>{{ a.object_label|default:a.module }}</b> {{ a.get_action_display|lower }}</div>
+            <div class="activity-meta">{{ a.user_display }}</div>
+          </div>
+          <div class="activity-time">{{ a.timestamp|date:"H:i" }}</div>
+        </div>
+      {% empty %}<div class="empty">No recent activity.</div>{% endfor %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

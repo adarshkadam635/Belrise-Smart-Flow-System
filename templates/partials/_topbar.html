@@ -1,0 +1,27 @@
+{% load icons budve %}
+<header class="topbar">
+  <button class="icon-btn no-print" type="button" id="navToggle" aria-label="Toggle navigation">{% icon "menu" 18 %}</button>
+
+  <form class="search" method="get" action="{% url 'portal:global_search' %}" role="search">
+    <span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}"
+           placeholder="Search Production ID, Product, Document, User..." aria-label="Search">
+  </form>
+
+  <div class="topbar-spacer"></div>
+
+  <a class="icon-btn no-print" href="{% url 'portal:notifications' %}" aria-label="Notifications">
+    {% icon "bell" 18 %}
+    {% if unread_notifications %}<span class="bell-dot">{{ unread_notifications }}</span>{% endif %}
+  </a>
+  <a class="icon-btn no-print" href="{% url 'portal:home' %}" aria-label="Workspaces">{% icon "grid" 18 %}</a>
+
+  <div class="userchip">
+    <div class="avatar">{{ user.full_name|initials }}</div>
+    <div class="meta">
+      <div class="name">{{ user.full_name }}</div>
+      <div class="role">{{ workspace_role_label|default:user.role_label }}</div>
+    </div>
+  </div>
+  <a class="icon-btn no-print" href="{% url 'portal:logout' %}" aria-label="Log out">{% icon "log-out" 17 %}</a>
+</header>

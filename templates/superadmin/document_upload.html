@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% load icons %}
+{% block title %}Add Document{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Add Document</div></div>
+<div class="card" style="max-width:760px">
+  <div class="card-head">{% icon "upload" 16 %}<h3>Upload a controlled document</h3></div>
+  <div class="card-body">
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="grid grid-2">
+        <div class="field"><label for="document_id">Document ID</label>
+          <input type="text" id="document_id" name="document_id" placeholder="Auto-generated if blank"></div>
+        <div class="field"><label for="revision">Revision</label><input type="text" id="revision" name="revision" value="01"></div>
+        <div class="field"><label for="title">Title *</label><input type="text" id="title" name="title" required></div>
+        <div class="field"><label for="document_type">Document Type *</label>
+          <select id="document_type" name="document_type" required>
+            <option value="">Select type</option>
+            {% for v, l in doc_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="product">Product</label><select id="product" name="product">
+          <option value="">Not product-specific</option>
+          {% for p in products %}<option value="{{ p.pk }}">{{ p.product_code }} &ndash; {{ p.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="process">Process</label><select id="process" name="process">
+          <option value="">Not process-specific</option>
+          {% for p in processes %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field"><label for="file">File</label><input type="file" id="file" name="file">
+        <div class="help">Permitted: PDF, images, Excel, CSV, Word, DWG/DXF. Maximum 25 MB.</div></div>
+      <div class="field"><label for="description">Description</label><textarea id="description" name="description"></textarea></div>
+      <div class="hint-box mb-14">New documents are created as <strong>Draft</strong>. They become visible to operators
+        only after an authorised user approves them and the effective date has passed.</div>
+      <div class="row end"><a class="btn" href="{% url 'portal:doc_control' %}">Cancel</a>
+        <button class="btn btn-primary" type="submit">Upload Document</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

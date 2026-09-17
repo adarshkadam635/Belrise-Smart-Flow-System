@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% load icons %}
+{% block title %}New NCR{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">New NCR</div></div>
+<div class="card" style="max-width:820px">
+  <div class="card-head">{% icon "file-warning" 16 %}<h3>Raise a Non-Conformance Report</h3></div>
+  <div class="card-body">
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="grid grid-2">
+        <div class="field"><label for="production_id">Production ID</label>
+          <input type="text" id="production_id" name="production_id" placeholder="PROD-2026-00125" autocapitalize="characters"></div>
+        <div class="field"><label for="quantity">Quantity</label><input type="number" id="quantity" name="quantity" min="0" value="0"></div>
+        <div class="field"><label for="process">Process</label><select id="process" name="process">
+          <option value="">Select</option>{% for p in processes %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="machine">Machine</label><select id="machine" name="machine">
+          <option value="">Select</option>{% for m in machines %}<option value="{{ m.pk }}">{{ m.machine_id }} &ndash; {{ m.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="defect_type">Defect Type</label><select id="defect_type" name="defect_type">
+          <option value="">Select</option>{% for d in defect_types %}<option value="{{ d.pk }}">{{ d.code }} &ndash; {{ d.name }} ({{ d.process.name }})</option>{% endfor %}</select></div>
+        <div class="field"><label for="severity">Severity</label><select id="severity" name="severity">
+          {% for v, l in severities %}<option value="{{ v }}" {% if v == "MAJOR" %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="owner">Owner</label><select id="owner" name="owner">
+          <option value="">Unassigned</option>{% for u in owners %}<option value="{{ u.pk }}">{{ u.full_name }} ({{ u.employee_id }})</option>{% endfor %}</select></div>
+        <div class="field"><label for="due_date">Due Date</label><input type="date" id="due_date" name="due_date"></div>
+      </div>
+      <div class="field"><label for="issue">Issue *</label>
+        <input type="text" id="issue" name="issue" required placeholder="e.g. Dimension out of spec"></div>
+      <div class="field"><label for="root_cause">Root Cause</label><textarea id="root_cause" name="root_cause"></textarea></div>
+      <div class="field"><label for="containment_action">Containment Action</label><textarea id="containment_action" name="containment_action"></textarea></div>
+      <div class="row end"><a class="btn" href="{% url 'portal:q_ncr' %}">Cancel</a>
+        <button class="btn btn-primary" type="submit">Raise NCR</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

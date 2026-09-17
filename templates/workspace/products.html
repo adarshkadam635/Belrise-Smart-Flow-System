@@ -1,0 +1,15 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search product code, name, category..."></div>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}<th>Product Code</th><th>Product Name</th><th>Category</th><th>Drawing No.</th><th>Status</th>{% endblock %}
+{% block tbody %}
+{% for p in page_obj %}
+<tr><td class="mono t-strong">{{ p.product_code }}</td><td>{{ p.name }}</td><td>{{ p.category|dash }}</td>
+<td class="mono">{{ p.drawing_number|dash }}</td><td>{% badge p.status_label %}</td></tr>
+{% empty %}<tr><td colspan="5"><div class="empty">No products.</div></td></tr>{% endfor %}
+{% endblock %}

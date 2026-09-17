@@ -1,0 +1,8 @@
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div>
+    <div class="page-title">{{ page_title }}</div>
+    {% if page_sub %}<div class="page-sub">{{ page_sub }}</div>{% endif %}
+  </div>
+  <div class="row">{% block page_actions %}{% endblock %}</div>
+</div>

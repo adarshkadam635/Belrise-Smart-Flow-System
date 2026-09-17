@@ -1,0 +1,61 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Shipment {{ dispatch.dispatch_id }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div><div class="row"><span class="page-title">Shipment &mdash; {{ dispatch.dispatch_id }}</span>{% badge dispatch.status dispatch.get_status_display %}</div>
+    <div class="page-sub">{{ dispatch.customer.name }} &middot; {{ dispatch.vehicle_number|default:"No vehicle assigned" }}</div></div>
+</div>
+
+<div class="card mb-14">
+  <div class="card-body">
+    <div class="stepper">
+      {% for s in timeline %}
+        <div class="step {% if s.done %}done{% endif %}">
+          <div class="step-node">{% if s.done %}{% icon "check" 14 %}{% else %}{{ forloop.counter }}{% endif %}</div>
+          <div><div class="step-label">{{ s.label }}</div>
+            <div class="step-sub">{% if s.at %}{{ s.at }}{% else %}Pending{% endif %}</div></div>
+        </div>
+        {% if not forloop.last %}<div class="step-line {% if s.done %}done{% endif %}"></div>{% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2-1">
+  <div class="card">
+    <div class="card-head">{% icon "boxes" 16 %}<h3>Shipment Items</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th class="num">#</th><th>Production ID</th><th>Product</th><th class="num">Qty</th><th class="num">Packages</th><th>Status</th></tr></thead>
+      <tbody>{% for i in dispatch.items.all %}
+        <tr><td class="num">{{ forloop.counter }}</td><td class="mono t-strong">{{ i.production_order.production_id }}</td>
+          <td>{{ i.product.name }}</td><td class="num">{{ i.quantity }}</td>
+          <td class="num">{{ i.package_count }}</td><td>{% badge "PASS" i.status %}</td></tr>
+      {% empty %}<tr><td colspan="6"><div class="empty">No items.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "truck" 16 %}<h3>Transport &amp; Status</h3></div>
+    <div class="card-body">
+      <dl class="kv">
+        <dt>Vehicle No.</dt><dd class="mono">{{ dispatch.vehicle_number|dash }}</dd>
+        <dt>Transporter</dt><dd>{{ dispatch.transporter.name|default:"&ndash;" }}</dd>
+        <dt>Driver</dt><dd>{{ dispatch.driver_name|dash }}</dd>
+        <dt>Contact</dt><dd>{{ dispatch.driver_contact|dash }}</dd>
+        <dt>Route</dt><dd>{{ dispatch.route|dash }}</dd>
+        <dt>LR / Docket</dt><dd>{{ shipment.lr_number|dash }}</dd>
+      </dl>
+      <div class="divider"></div>
+      <form method="post">
+        {% csrf_token %}
+        <div class="field"><label for="status">Update Status</label><select id="status" name="status">
+          {% for v, l in statuses %}<option value="{{ v }}" {% if dispatch.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select></div>
+        <div class="field"><label for="note">Note</label><input type="text" id="note" name="note"></div>
+        <div class="row end"><button class="btn btn-primary" type="submit">Mark as Dispatched / Update</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

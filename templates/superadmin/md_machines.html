@@ -1,0 +1,47 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block actions %}<a class="btn btn-primary btn-sm" href="/django-admin/master_data/machine/add/">{% icon "plus" 14 %} Add Machine</a>{% endblock %}
+{% block summary %}
+<div class="grid grid-4 mb-14">
+  {% include "partials/_kpi.html" with label="Running" value=summary.RUNNING icon_name="play" tone="green" %}
+  {% include "partials/_kpi.html" with label="Idle" value=summary.IDLE icon_name="pause" tone="amber" %}
+  {% include "partials/_kpi.html" with label="Maintenance" value=summary.MAINTENANCE icon_name="wrench" tone="blue" %}
+  {% include "partials/_kpi.html" with label="Breakdown" value=summary.BREAKDOWN icon_name="alert-triangle" tone="red" %}
+</div>
+{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search machine..."></div>
+  <select name="process" onchange="this.form.submit()">
+    <option value="">All Processes</option>
+    {% for pr in processes %}<option value="{{ pr.code }}" {% if request.GET.process == pr.code %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}
+  </select>
+  <select name="status" onchange="this.form.submit()">
+    <option value="">All Status</option>
+    {% for v, l in statuses %}<option value="{{ v }}" {% if request.GET.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th>Machine ID</th><th>Machine Name</th><th>Type</th><th>Process</th><th>Location</th>
+<th>Capacity</th><th>Status</th><th>Last Maintenance</th><th>Next Maintenance</th><th>Actions</th>
+{% endblock %}
+{% block tbody %}
+{% for m in page_obj %}
+<tr>
+  <td class="mono t-strong">{{ m.machine_id }}</td>
+  <td>{{ m.name }}</td>
+  <td>{{ m.machine_type|dash }}</td>
+  <td>{{ m.process.name }}</td>
+  <td>{{ m.location|dash }}</td>
+  <td>{{ m.capacity|dash }}</td>
+  <td>{% badge m.status %}</td>
+  <td>{{ m.last_maintenance|date:"d/m/Y"|dash }}</td>
+  <td {% if m.maintenance_overdue %}class="t-strong" style="color:var(--bad-fg)"{% endif %}>{{ m.next_maintenance|date:"d/m/Y"|dash }}</td>
+  <td><a class="btn btn-sm btn-icon" href="/django-admin/master_data/machine/{{ m.pk }}/change/" title="Edit">{% icon "edit" 13 %}</a></td>
+</tr>
+{% empty %}
+<tr><td colspan="10"><div class="empty">No machines found.</div></td></tr>
+{% endfor %}
+{% endblock %}

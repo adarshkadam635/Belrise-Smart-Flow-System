@@ -1,0 +1,92 @@
+{% extends "operator/base.html" %}{% load icons budve %}
+{% block title %}{{ component.part_number }} &mdash; {{ process.name }}{% endblock %}
+{% block content %}
+<div class="crumbs">
+  <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_product' order.production_id %}">{{ order.production_id }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_operations' order.production_id component.part_number %}">{{ component.part_number }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">{{ process.name }}</span>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-head">{% icon "info" 16 %}<h3>Process Details</h3></div>
+    <div class="card-body">
+      <dl class="kv">
+        {% for row in spec_values %}
+          <dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>
+        {% empty %}
+          {% if component.material %}<dt>Material</dt><dd>{{ component.material }}</dd>{% endif %}
+          {% if component.dimensions %}<dt>Dimensions</dt><dd>{{ component.dimensions }}</dd>{% endif %}
+        {% endfor %}
+        <dt>Machine</dt><dd class="mono">{{ co.machine.machine_id|default:pp.machine.machine_id|default:"&ndash;" }}</dd>
+        <dt>Fixture / Die</dt><dd class="mono">{{ co.fixture_die|dash }}</dd>
+        {% if co.expected_result %}<dt>Expected Result</dt><dd>{{ co.expected_result }}</dd>{% endif %}
+      </dl>
+
+      <div class="divider"></div>
+      <div class="lbl">Process Instructions</div>
+      <ol style="padding-left:18px;margin:6px 0 0;font-size:12.8px;color:var(--ink-soft);line-height:1.8">
+        {% for i in instructions %}<li>{{ i.text }}</li>
+        {% empty %}<li class="t-muted">No process instructions configured in master data.</li>{% endfor %}
+      </ol>
+    </div>
+    <div class="card-foot">
+      <a class="btn btn-primary btn-block btn-lg"
+         href="{% url 'portal:op_checksheet' order.production_id component.part_number process.slug %}">
+        Start Checksheet {% icon "arrow-right" 16 %}</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "file-image" 16 %}<h3>Part Image / Drawing</h3>
+      <div class="spacer"></div>
+      <span class="badge badge-blue">2D Drawing</span></div>
+    <div class="card-body">
+      <div class="doc-viewer" id="drawingBox">
+        {% if drawing and drawing.file %}
+          {% if drawing.extension == ".pdf" %}
+            <iframe src="{{ drawing.file.url }}" style="height:430px" title="{{ drawing.title }}"></iframe>
+          {% else %}
+            <img id="drawingImg" src="{{ drawing.file.url }}" alt="{{ drawing.title }}" style="transition:transform .15s">
+          {% endif %}
+        {% elif co.part_image %}
+          <img id="drawingImg" src="{{ co.part_image.url }}" alt="{{ component.part_number }}" style="transition:transform .15s">
+        {% elif component.image %}
+          <img id="drawingImg" src="{{ component.image.url }}" alt="{{ component.part_number }}" style="transition:transform .15s">
+        {% else %}
+          <div class="t-muted" style="text-align:center">{% icon "file-image" 30 %}
+            <div class="t-xs mt-14">No approved drawing is available for this operation.</div></div>
+        {% endif %}
+      </div>
+      <div class="row mt-14" style="justify-content:center">
+        <button class="btn btn-sm" type="button" onclick="zoomDrawing(0.2)">{% icon "zoom-in" 13 %} Zoom In</button>
+        <button class="btn btn-sm" type="button" onclick="zoomDrawing(-0.2)">{% icon "zoom-out" 13 %} Zoom Out</button>
+        <button class="btn btn-sm" type="button" onclick="zoomDrawing(0, true)">{% icon "maximize" 13 %} Fit</button>
+        {% if drawing and drawing.file %}
+          <a class="btn btn-sm" href="{{ drawing.file.url }}" download>{% icon "download" 13 %} Download</a>
+        {% endif %}
+      </div>
+      {% if drawings|length > 1 %}
+      <div class="divider"></div>
+      <div class="lbl">Other approved drawings</div>
+      <div class="row">
+        {% for d in drawings %}<a class="btn btn-sm" href="?doc={{ d.pk }}">{{ d.document_id }} Rev {{ d.revision }}</a>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  var _z = 1;
+  function zoomDrawing(delta, reset) {
+    var img = document.getElementById("drawingImg");
+    if (!img) return;
+    _z = reset ? 1 : Math.min(Math.max(_z + delta, 0.5), 3);
+    img.style.transform = "scale(" + _z + ")";
+  }
+</script>
+{% endblock %}

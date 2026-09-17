@@ -1,0 +1,71 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}{{ process.name }} Quality{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div>
+  <div class="page-title">{{ process.name }} Quality &mdash; In-Process Inspection</div>
+  {% if order %}<div class="page-sub">{{ order.production_id }} &nbsp;|&nbsp; {{ process.name }} Process</div>{% endif %}
+</div></div>
+
+<div class="grid grid-2-1">
+  <div class="card" data-checksheet>
+    <div class="card-head">{% icon "search-check" 16 %}<h3>Inspection Parameters</h3></div>
+    <div class="card-body">
+      {% if not order %}
+        <div class="empty">No production order available for inspection.</div>
+      {% else %}
+      <form method="post">
+        {% csrf_token %}
+        <div class="grid grid-3 mb-14">
+          <div class="field"><label for="production_id">Production ID</label>
+            <select id="production_id" name="production_id" onchange="window.location='?pid='+this.value">
+              {% for o in orders %}<option value="{{ o.production_id }}" {% if o.pk == order.pk %}selected{% endif %}>{{ o.production_id }}</option>{% endfor %}
+            </select></div>
+          <div class="field"><label>Inspection Date</label><input type="date" value="{{ today|date:'Y-m-d' }}" readonly></div>
+          <div class="field"><label>Inspector</label><input type="text" value="{{ user.full_name }}" readonly></div>
+          <div class="field"><label for="sample_size">Sample Size</label><input type="number" id="sample_size" name="sample_size" min="0" value="10"></div>
+          <div class="field"><label for="accepted_quantity">Accepted</label><input type="number" id="accepted_quantity" name="accepted_quantity" min="0" value="10"></div>
+          <div class="field"><label for="rejected_quantity">Rejected</label><input type="number" id="rejected_quantity" name="rejected_quantity" min="0" value="0"></div>
+        </div>
+
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>Parameter</th><th>Specification</th><th class="num">Lower Limit</th>
+            <th class="num">Upper Limit</th><th class="num">Actual</th><th>Result</th></tr></thead>
+          <tbody>
+            {% for p in parameters %}
+            <tr data-lower="{{ p.lower_limit|default_if_none:'' }}" data-upper="{{ p.upper_limit|default_if_none:'' }}">
+              <td class="t-strong">{{ p.name }}</td>
+              <td>{{ p.specification|dash }}</td>
+              <td class="num">{{ p.lower_limit|default_if_none:"&ndash;" }}</td>
+              <td class="num">{{ p.upper_limit|default_if_none:"&ndash;" }}</td>
+              <td class="num"><input type="text" name="actual_{{ p.pk }}" data-actual style="height:30px;text-align:right" inputmode="decimal"></td>
+              <td data-result><span class="t-muted t-xs">&mdash;</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6"><div class="empty">No quality parameters configured for this process.
+              Define them under Master Data &rarr; Quality Parameters.</div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table></div>
+
+        <div class="field mt-14"><label for="remarks">Remarks</label>
+          <textarea id="remarks" name="remarks" placeholder="All parameters within specification."></textarea></div>
+        <div class="row end"><button class="btn btn-primary" type="submit">Submit Inspection</button></div>
+        <div class="help mt-14">PASS/FAIL is recomputed on the server from the tolerance master; a FAIL puts this step on QC hold.</div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "history" 16 %}<h3>Recent Inspections</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Inspection</th><th>Production ID</th><th>Date</th><th>Status</th></tr></thead>
+      <tbody>{% for i in recent %}
+        <tr><td class="mono">{{ i.inspection_no }}</td><td class="mono t-xs">{{ i.production_id }}</td>
+          <td>{{ i.inspection_date|date:"d/m/Y" }}</td><td>{% badge i.status i.get_status_display %}</td></tr>
+      {% empty %}<tr><td colspan="4"><div class="empty">No inspections yet.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}

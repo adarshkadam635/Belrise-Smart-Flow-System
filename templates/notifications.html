@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% load icons humanize %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-title">Notifications</div>
+  <form method="post">{% csrf_token %}<button class="btn btn-sm" type="submit">{% icon "check" 14 %} Mark all read</button></form>
+</div>
+<div class="card"><div class="card-body tight">
+  <div class="activity">
+    {% for n in items %}
+      <div class="activity-row">
+        <div class="activity-ico" {% if not n.is_read %}style="background:var(--info-bg);color:var(--info-fg)"{% endif %}>{% icon "bell" 14 %}</div>
+        <div class="activity-body">
+          <div class="activity-title"><b>{{ n.title }}</b></div>
+          <div class="activity-meta">{{ n.message }}{% if n.production_id %} &middot; {{ n.production_id }}{% endif %}</div>
+        </div>
+        <div class="activity-time">{{ n.created_at|naturaltime }}</div>
+      </div>
+    {% empty %}
+      <div class="empty"><div class="big">You're all caught up</div>No notifications yet.</div>
+    {% endfor %}
+  </div>
+</div></div>
+{% endblock %}

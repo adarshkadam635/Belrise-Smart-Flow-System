@@ -1,0 +1,58 @@
+{% extends "operator/base.html" %}{% load icons budve %}
+{% block title %}{{ doc_label }}{% endblock %}
+{% block content %}
+<div class="crumbs">
+  <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <span class="current">{{ doc_label }}</span>
+</div>
+
+{% if not order %}
+<div class="card mb-14"><div class="card-body">
+  <div class="lbl">Select a production order to see its {{ doc_label|lower }}</div>
+  <div class="row mt-14">
+    {% for o in assigned %}
+      <a class="btn btn-sm" href="?pid={{ o.production_id }}">{{ o.production_id }}</a>
+    {% empty %}<span class="t-muted t-xs">No assigned orders.</span>{% endfor %}
+  </div>
+</div></div>
+{% endif %}
+
+<div class="grid grid-1-2">
+  <div class="card">
+    <div class="card-head">{% icon "file-text" 16 %}<h3>{{ doc_label }}</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Document</th><th>Rev</th></tr></thead>
+      <tbody>{% for d in docs %}
+        <tr {% if selected and d.pk == selected.pk %}style="background:#F0FDF4"{% endif %}>
+          <td><a href="?{% if order %}pid={{ order.production_id }}&{% endif %}doc={{ d.pk }}">{{ d.title }}</a>
+            <div class="mono t-xs t-muted">{{ d.document_id }}</div></td>
+          <td>{{ d.revision }}</td></tr>
+      {% empty %}<tr><td colspan="2"><div class="empty">No approved {{ doc_label|lower }} available.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="card-foot t-xs t-muted">Only approved, effective revisions are shown.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "eye" 16 %}<h3>{% if selected %}{{ selected.title }} (Rev {{ selected.revision }}){% else %}Preview{% endif %}</h3>
+      <div class="spacer"></div>
+      {% if selected and selected.file %}<a class="btn btn-sm" href="{{ selected.file.url }}" download>{% icon "download" 13 %} Download</a>{% endif %}
+    </div>
+    <div class="card-body">
+      <div class="doc-viewer">
+        {% if selected and selected.file %}
+          {% if selected.extension == ".pdf" %}
+            <iframe src="{{ selected.file.url }}" style="height:520px" title="{{ selected.title }}"></iframe>
+          {% elif selected.is_previewable %}
+            <img src="{{ selected.file.url }}" alt="{{ selected.title }}">
+          {% else %}
+            <div style="text-align:center">{% icon "file-text" 32 %}
+              <div class="t-muted t-xs mt-14">{{ selected.file_name }} &mdash; download to view.</div></div>
+          {% endif %}
+        {% else %}
+          <div class="t-muted">Select a document to preview.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

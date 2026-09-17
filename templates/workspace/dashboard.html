@@ -1,0 +1,108 @@
+{% extends "base.html" %}{% load icons budve humanize %}
+{% block title %}{{ process.name }} Dashboard{% endblock %}
+{% block content %}
+
+<div class="greeting-card">
+  <div class="greeting-icon">{% icon "user" 21 %}</div>
+  <div class="greeting-text">
+    <h2>Good Morning, {{ process.supervisor_label }}</h2>
+    <p>{{ process.greeting_subtitle|default:process.footer_tagline }}</p>
+  </div>
+  <div class="greeting-date">
+    <div class="d">{{ today|date:"D, d M Y" }}</div>
+    <div class="t">{{ process.name }} Shop</div>
+  </div>
+</div>
+
+<div class="grid grid-4 mb-18">
+  {% for k in kpis %}
+    {% include "partials/_kpi.html" with label=k.label value=k.value icon_name=k.icon_name tone=k.tone %}
+  {% endfor %}
+</div>
+
+<div class="grid grid-211 mb-18">
+  <div class="card">
+    <div class="card-head">{% icon "bar-chart-3" 16 %}<h3>Production Trend ({{ process.name }})</h3></div>
+    <div class="card-body"><div class="chart-box"><canvas data-kind="trend" data-chart='{{ trend_json }}'></canvas></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "shield-check" 16 %}
+      <h3>{% if process.code == "WELDING" %}Weld Quality (YTD){% else %}Quality Analysis{% endif %}</h3></div>
+    <div class="card-body">
+      <div class="donut-wrap">
+        <div class="donut">
+          <canvas data-kind="donut" data-chart='{{ quality_json }}'></canvas>
+          <div class="donut-center"><div><div class="v">{{ quality.pass_rate }}%</div><div class="l">Pass</div></div></div>
+        </div>
+        <div class="legend">
+          <div class="legend-row"><span class="dot dot-green"></span> Pass <span class="val">{{ quality.accepted|intcomma }}</span></div>
+          <div class="legend-row"><span class="dot dot-amber"></span> Rework <span class="val">{{ quality.rework|intcomma }}</span></div>
+          <div class="legend-row"><span class="dot dot-red"></span> Reject <span class="val">{{ quality.rejected|intcomma }}</span></div>
+          <div class="legend-row"><span class="dot dot-blue"></span> Under Inspection <span class="val">{{ quality.under_inspection|intcomma }}</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "cpu" 16 %}
+      <h3>{% if paint %}Paint Consumption (Today){% else %}Machine Utilisation{% endif %}</h3></div>
+    <div class="card-body">
+      <div class="bar-list">
+        {% if paint %}
+          {% for p in paint.items %}
+            <div class="bar-row"><span>{{ p.label }}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:{{ p.share }}%"></div></div>
+              <span class="bar-value">{{ p.value }} L</span></div>
+          {% empty %}<div class="empty">No consumption recorded today.</div>{% endfor %}
+        {% else %}
+          {% for m in machine_utilisation %}
+            <div class="bar-row"><span class="t-xs">{{ m.name|truncatechars:16 }}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:{{ m.utilisation }}%"></div></div>
+              <span class="bar-value">{{ m.utilisation }}%</span></div>
+          {% empty %}<div class="empty">No machine output today.</div>{% endfor %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2-1">
+  <div class="card">
+    <div class="card-head">{% icon "sparkles" 16 %}<h3>Quick Actions</h3></div>
+    <div class="card-body">
+      <div class="quick-actions" style="grid-template-columns:repeat(4,1fr)">
+        {% for a in quick_actions %}
+          <a class="qa" href="{{ a.url }}"><span class="qa-ico kpi-icon i-{{ a.tone }}">{% icon a.icon 19 %}</span>{{ a.label }}</a>
+        {% endfor %}
+      </div>
+      <div class="divider"></div>
+      <div class="grid grid-4">
+        <div><div class="lbl">Waiting</div><div class="kpi-value" style="font-size:19px">{{ queue_counts.waiting }}</div></div>
+        <div><div class="lbl">In Progress</div><div class="kpi-value" style="font-size:19px">{{ queue_counts.in_progress }}</div></div>
+        <div><div class="lbl">Completed</div><div class="kpi-value" style="font-size:19px">{{ queue_counts.completed }}</div></div>
+        <div><div class="lbl">Machines Running</div><div class="kpi-value" style="font-size:19px">{{ machine_status.RUNNING }}</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "activity" 16 %}<h3>Recent Activities</h3></div>
+    <div class="card-body tight">
+      <div class="activity">
+        {% for a in recent_activities %}
+          <div class="activity-row">
+            <div class="activity-ico">{% icon "check" 14 %}</div>
+            <div class="activity-body">
+              <div class="activity-title"><b>{{ a.object_label|default:a.module }}</b> {{ a.get_action_display|lower }}</div>
+              <div class="activity-meta">{{ a.user_display }}</div>
+            </div>
+            <div class="activity-time">{{ a.timestamp|date:"H:i" }}</div>
+          </div>
+        {% empty %}<div class="empty">No recent activity.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

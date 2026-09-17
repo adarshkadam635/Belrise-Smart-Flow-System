@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}BOM{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">BOM</div></div>
+{% include "partials/_master_tabs.html" %}
+<div class="card mb-14"><div class="card-body tight">
+  <form class="filters" method="get" style="margin:0">
+    <label class="lbl" style="margin:0 6px 0 0;align-self:center">Product:</label>
+    <select name="product" onchange="this.form.submit()" style="min-width:300px">
+      {% for p in products %}<option value="{{ p.product_code }}" {% if product and p.pk == product.pk %}selected{% endif %}>{{ p.name }} ({{ p.product_code }})</option>{% endfor %}
+    </select>
+    {% if bom %}<span class="badge badge-blue">Rev {{ bom.revision }}</span>{% endif %}
+  </form>
+</div></div>
+<div class="card"><div class="table-wrap"><table class="data">
+  <thead><tr><th>Material Code</th><th>Material Name</th><th>UOM</th><th class="num">Qty/Unit</th></tr></thead>
+  <tbody>{% for i in items %}
+    <tr><td class="mono t-strong">{{ i.material.material_code }}</td><td>{{ i.material.name }}</td>
+      <td>{{ i.uom }}</td><td class="num">{{ i.quantity_per_unit|floatformat:3 }}</td></tr>
+  {% empty %}<tr><td colspan="4"><div class="empty">No active BOM for this product.</div></td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

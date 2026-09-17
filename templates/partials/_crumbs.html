@@ -1,0 +1,14 @@
+{% load icons %}
+{% if crumbs %}
+<div class="crumbs">
+  {% for c in crumbs %}
+    {% if not forloop.last and c.url %}
+      <a href="{{ c.url }}">{{ c.label }}</a><span class="sep">{% icon "chevron-right" 12 %}</span>
+    {% elif not forloop.last %}
+      <span>{{ c.label }}</span><span class="sep">{% icon "chevron-right" 12 %}</span>
+    {% else %}
+      <span class="current">{{ c.label }}</span>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}

@@ -1,0 +1,43 @@
+{% load icons %}
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-mark">B</div>
+    <div class="brand-text">
+      <div class="brand-name">BELRISE</div>
+      <div class="brand-sub">Industries</div>
+    </div>
+  </div>
+  {% if workspace_sidebar_title %}
+    <div class="workspace-label">{{ workspace_sidebar_title }}</div>
+  {% endif %}
+
+  <nav class="nav">
+    {% for item in nav_sections %}
+      <div class="nav-item">
+        <a class="nav-link {% if item.is_current %}active{% elif item.has_current_child %}open{% endif %}"
+           href="{{ item.url }}">
+          {% icon item.icon 17 %}
+          <span>{{ item.label }}</span>
+          {% if item.children %}
+            <span class="nav-caret">
+              {% if item.expanded %}{% icon "chevron-down" 12 %}{% else %}{% icon "chevron-right" 12 %}{% endif %}
+            </span>
+          {% endif %}
+        </a>
+        {% if item.children and item.expanded %}
+          <div class="nav-children">
+            {% for child in item.children %}
+              <a class="nav-link {% if child.is_current %}active{% endif %}" href="{{ child.url }}">
+                <span>{{ child.label }}</span>
+              </a>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </nav>
+
+  <div class="sidebar-foot">
+    <div class="tagline">{{ workspace_footer_tagline|default:"Driving Progress Together" }}</div>
+  </div>
+</aside>

@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Routing{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Routing</div></div>
+{% include "partials/_master_tabs.html" %}
+<div class="card mb-14"><div class="card-body tight">
+  <form class="filters" method="get" style="margin:0">
+    <label class="lbl" style="margin:0 6px 0 0;align-self:center">Product:</label>
+    <select name="product" onchange="this.form.submit()" style="min-width:300px">
+      {% for p in products %}<option value="{{ p.product_code }}" {% if product and p.pk == product.pk %}selected{% endif %}>{{ p.name }} ({{ p.product_code }})</option>{% endfor %}
+    </select>
+  </form>
+</div></div>
+<div class="card"><div class="table-wrap"><table class="data">
+  <thead><tr><th class="num">Step</th><th>Process</th><th>Operation</th><th>Machine</th><th class="num">Std. Time (min)</th></tr></thead>
+  <tbody>{% for s in steps %}
+    <tr {% if s.process_id == process.pk %}style="background:#F0FDF4"{% endif %}>
+      <td class="num t-strong">{{ s.step_no }}</td><td>{{ s.process.name }}</td>
+      <td>{{ s.operation.name|dash }}</td><td class="mono">{{ s.machine.machine_id|dash }}</td>
+      <td class="num">{{ s.standard_time_min|floatformat:1 }}</td></tr>
+  {% empty %}<tr><td colspan="5"><div class="empty">No routing configured.</div></td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

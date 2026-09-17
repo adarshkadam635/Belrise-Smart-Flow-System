@@ -1,0 +1,35 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block actions %}<a class="btn btn-primary btn-sm" href="/django-admin/master_data/rawmaterial/add/">{% icon "plus" 14 %} Add Material</a>{% endblock %}
+{% block summary %}
+{% if consumption.items %}
+<div class="card mb-14">
+  <div class="card-head">{% icon "droplet" 16 %}<h3>Paint Consumption (Today) &mdash; Total {{ consumption.total }} L</h3></div>
+  <div class="card-body"><div class="bar-list">
+    {% for c in consumption.items %}
+      <div class="bar-row"><span>{{ c.label }}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ c.share }}%"></div></div>
+        <span class="bar-value">{{ c.value }} L</span></div>
+    {% endfor %}
+  </div></div>
+</div>
+{% endif %}
+{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search paint/chemical..."></div>
+  <select name="type" onchange="this.form.submit()"><option value="">All Types</option>
+    {% for v, l in material_types %}<option value="{{ v }}" {% if request.GET.type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}<th>Material Code</th><th>Material Name</th><th>Type</th><th>UOM</th>
+<th class="num">Current Stock</th><th class="num">Minimum Stock</th><th>Status</th>{% endblock %}
+{% block tbody %}
+{% for m in page_obj %}
+<tr><td class="mono t-strong">{{ m.material_code }}</td><td>{{ m.name }}</td>
+<td>{{ m.get_material_type_display }}</td><td>{{ m.uom }}</td>
+<td class="num">{{ m.current_stock|floatformat:"-3" }}</td><td class="num">{{ m.minimum_stock|floatformat:"-3" }}</td>
+<td>{% badge m.stock_status m.stock_status_label %}</td></tr>
+{% empty %}<tr><td colspan="7"><div class="empty">No paints or chemicals configured.</div></td></tr>{% endfor %}
+{% endblock %}

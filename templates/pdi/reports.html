@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% load icons budve humanize %}
+{% block title %}PDI &amp; Dispatch Reports{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div class="page-title">PDI &amp; Dispatch Reports</div>
+  <div class="row"><a class="btn btn-primary btn-sm" href="?tab={{ tab }}&export=xlsx">{% icon "download" 14 %} Export</a></div>
+</div>
+
+<div class="tabs">
+  {% for key, label in report_tabs %}<a class="tab {% if tab == key %}active{% endif %}" href="?tab={{ key }}">{{ label }}</a>{% endfor %}
+</div>
+
+<div class="grid grid-2 mb-14">
+  <div class="card">
+    <div class="card-head">{% icon "bar-chart-3" 16 %}<h3>PDI &amp; Dispatch Trend</h3></div>
+    <div class="card-body"><div class="chart-box"><canvas data-kind="trend" data-chart='{{ trend_json }}'></canvas></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head">{% icon "truck" 16 %}<h3>Dispatch Status</h3></div>
+    <div class="card-body"><div class="donut-wrap">
+      <div class="donut"><canvas data-kind="donut" data-chart='{{ status_json }}'></canvas>
+        <div class="donut-center"><div><div class="v">{{ data.on_time_rate }}%</div><div class="l">On-Time</div></div></div></div>
+      <div class="legend">
+        <div class="legend-row"><span class="dot dot-green"></span> On Time <span class="val">{{ data.dispatch_status.delivered }}</span></div>
+        <div class="legend-row"><span class="dot dot-red"></span> Delayed <span class="val">{{ data.dispatch_status.delayed }}</span></div>
+        <div class="legend-row"><span class="dot dot-blue"></span> In Transit <span class="val">{{ data.dispatch_status.in_transit }}</span></div>
+        <div class="legend-row"><span class="dot dot-amber"></span> Pending <span class="val">{{ data.dispatch_status.pending }}</span></div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card"><div class="table-wrap"><table class="data">
+{% if tab == 'customer' %}
+  <thead><tr><th>Customer</th><th class="num">Dispatched Qty</th></tr></thead>
+  <tbody>{% for c in rows %}<tr><td>{{ c.name }}</td><td class="num">{{ c.dispatches|default:0 }}</td></tr>
+  {% empty %}<tr><td colspan="2"><div class="empty">No data.</div></td></tr>{% endfor %}</tbody>
+{% elif tab == 'pdi' %}
+  <thead><tr><th>PDI ID</th><th>Production ID</th><th>Product</th><th class="num">Qty</th><th>Status</th><th>Created On</th></tr></thead>
+  <tbody>{% for p in rows %}<tr><td class="mono t-strong">{{ p.pdi_id }}</td><td class="mono">{{ p.production_id }}</td>
+    <td>{{ p.product.name }}</td><td class="num">{{ p.quantity }}</td>
+    <td>{% badge p.status p.get_status_display %}</td><td>{{ p.created_on|date:"d/m/Y" }}</td></tr>
+  {% empty %}<tr><td colspan="6"><div class="empty">No PDI orders.</div></td></tr>{% endfor %}</tbody>
+{% else %}
+  <thead><tr><th>Dispatch ID</th><th>Customer</th><th>Vehicle</th><th class="num">Qty</th>
+    <th>Planned</th><th>Actual</th><th>Status</th></tr></thead>
+  <tbody>{% for d in rows %}<tr><td class="mono t-strong">{{ d.dispatch_id }}</td><td>{{ d.customer.name }}</td>
+    <td class="mono">{{ d.vehicle_number|dash }}</td><td class="num">{{ d.total_quantity }}</td>
+    <td>{{ d.planned_date|date:"d/m/Y"|dash }}</td><td>{{ d.actual_date|date:"d/m/Y"|dash }}</td>
+    <td>{% badge d.status d.get_status_display %}</td></tr>
+  {% empty %}<tr><td colspan="7"><div class="empty">No dispatch data.</div></td></tr>{% endfor %}</tbody>
+{% endif %}
+</table></div></div>
+{% endblock %}

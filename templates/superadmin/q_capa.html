@@ -1,0 +1,10 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}{% endblock %}
+{% block thead %}<th>CAPA No.</th><th>Title</th><th>Linked NCR</th><th>Owner</th><th>Due Date</th><th>Status</th>{% endblock %}
+{% block tbody %}
+{% for c in page_obj %}
+<tr><td class="mono t-strong">{{ c.capa_number }}</td><td>{{ c.title }}</td>
+<td class="mono">{{ c.ncr.ncr_number|dash }}</td><td>{{ c.owner.full_name|default:"&ndash;" }}</td>
+<td>{{ c.due_date|date:"d/m/Y"|dash }}</td><td>{% badge c.status c.get_status_display %}</td></tr>
+{% empty %}<tr><td colspan="6"><div class="empty">No CAPA records.</div></td></tr>{% endfor %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}{% load icons budve static %}
+{% block title %}Enter Production ID{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Enter / Scan Production ID</div></div>
+
+<div class="card" style="max-width:560px;margin:0 auto">
+  <div class="card-body" style="text-align:center;padding:26px 24px">
+    <div class="greeting-icon" style="margin:0 auto 12px">{% icon "scan-line" 21 %}</div>
+    <h2 style="font-size:18px">Enter / Scan Production ID</h2>
+    <p class="t-muted t-xs" style="margin:4px 0 16px">Enter the production ID to view or update production details</p>
+
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="scan-field" style="text-align:left">
+        <input type="text" name="production_id" id="pid" placeholder="PROD-2026-00125"
+               autocomplete="off" autocapitalize="characters" autofocus required>
+        <button class="scan-btn" type="button" onclick="budveStartScan('pid')" aria-label="Scan">{% icon "qr" 17 %}</button>
+      </div>
+      <div id="scanner-box" style="display:none;margin-top:12px"></div>
+      <button class="btn btn-primary btn-block btn-lg mt-14" type="submit">Search Production ID</button>
+    </form>
+
+    <div class="grid grid-2 mt-14">
+      <a class="qa" href="{% url 'portal:prod_active' %}">
+        <span class="qa-ico kpi-icon i-blue">{% icon "activity" 18 %}</span>
+        Browse Active Production Orders
+        <span class="t-xs t-muted">View list of all production orders</span>
+      </a>
+      <a class="qa" href="{% url 'portal:prod_create' %}">
+        <span class="qa-ico kpi-icon i-green">{% icon "plus" 18 %}</span>
+        Create New Production ID
+        <span class="t-xs t-muted">Start a new production order</span>
+      </a>
+    </div>
+  </div>
+</div>
+
+{% if recent %}
+<div class="card mt-14" style="max-width:560px;margin:14px auto 0">
+  <div class="card-head">{% icon "history" 16 %}<h3>Recent Production IDs</h3></div>
+  <div class="table-wrap"><table class="data"><tbody>
+    {% for o in recent %}
+    <tr><td class="mono t-strong"><a href="{% url 'portal:prod_order_detail' o.production_id %}">{{ o.production_id }}</a></td>
+      <td>{{ o.product.name }}</td><td>{% badge o.status o.get_status_display %}</td></tr>
+    {% endfor %}
+  </tbody></table></div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/html5-qrcode.min.js' %}" defer></script>{% endblock %}

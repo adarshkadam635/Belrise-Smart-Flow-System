@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}{{ ncr.ncr_number }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div><div class="row"><span class="page-title">{{ ncr.ncr_number }}</span>{% badge ncr.status ncr.get_status_display %}</div>
+    <div class="page-sub">{{ ncr.issue }}</div></div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card"><div class="card-head">{% icon "info" 16 %}<h3>NCR Details</h3></div>
+    <div class="card-body"><dl class="kv">
+      <dt>NCR Number</dt><dd class="mono">{{ ncr.ncr_number }}</dd>
+      <dt>Production ID</dt><dd class="mono">{% if ncr.production_order %}<a href="{% url 'portal:prod_order_detail' ncr.production_id %}">{{ ncr.production_id }}</a>{% else %}&ndash;{% endif %}</dd>
+      <dt>Product</dt><dd>{{ ncr.product.name|default:"&ndash;" }}</dd>
+      <dt>Process</dt><dd>{{ ncr.process.name|default:"&ndash;" }}</dd>
+      <dt>Machine</dt><dd class="mono">{{ ncr.machine.machine_id|dash }}</dd>
+      <dt>Operator</dt><dd>{{ ncr.operator.full_name|default:"&ndash;" }}</dd>
+      <dt>Defect Type</dt><dd>{{ ncr.defect_type.name|default:"&ndash;" }}</dd>
+      <dt>Quantity</dt><dd>{{ ncr.quantity }}</dd>
+      <dt>Severity</dt><dd>{% badge ncr.severity ncr.get_severity_display %}</dd>
+      <dt>Owner</dt><dd>{{ ncr.owner.full_name|default:"&ndash;" }}</dd>
+      <dt>Due Date</dt><dd>{{ ncr.due_date|date:"d/m/Y"|dash }}</dd>
+      <dt>Raised</dt><dd>{{ ncr.created_at|date:"d/m/Y H:i" }}</dd>
+    </dl></div>
+  </div>
+
+  <div class="card"><div class="card-head">{% icon "clipboard-check" 16 %}<h3>Investigation &amp; Actions</h3></div>
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="close">
+        <div class="field"><label>Root Cause</label><textarea readonly>{{ ncr.root_cause }}</textarea></div>
+        <div class="field"><label>Containment Action</label><textarea readonly>{{ ncr.containment_action }}</textarea></div>
+        <div class="field"><label for="corrective_action">Corrective Action *</label>
+          <textarea id="corrective_action" name="corrective_action" required>{{ ncr.corrective_action }}</textarea></div>
+        <div class="field"><label for="preventive_action">Preventive Action</label>
+          <textarea id="preventive_action" name="preventive_action">{{ ncr.preventive_action }}</textarea></div>
+        {% if ncr.is_open %}
+          <div class="hint-box mb-14">An open NCR blocks completion of its process step until closed
+            (or overridden by an authorised user, which is recorded in the audit trail).</div>
+          <div class="row end"><button class="btn btn-primary" type="submit">Close NCR</button></div>
+        {% else %}
+          <div class="alert alert-ok">Closed on {{ ncr.closed_at|date:"d/m/Y H:i" }}.</div>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

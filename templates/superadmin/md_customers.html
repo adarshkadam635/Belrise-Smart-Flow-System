@@ -1,0 +1,9 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block actions %}<a class="btn btn-primary btn-sm" href="/django-admin/master_data/customer/add/">{% icon "plus" 14 %} Add Customer</a>{% endblock %}
+{% block thead %}<th>Code</th><th>Customer Name</th><th>Contact Person</th><th>Email</th><th>Phone</th><th>City</th><th>Status</th>{% endblock %}
+{% block tbody %}
+{% for c in page_obj %}
+<tr><td class="mono t-strong">{{ c.code }}</td><td>{{ c.name }}</td><td>{{ c.contact_person|dash }}</td>
+<td>{{ c.email|dash }}</td><td>{{ c.phone|dash }}</td><td>{{ c.city|dash }}</td><td>{% badge c.status_label %}</td></tr>
+{% empty %}<tr><td colspan="7"><div class="empty">No customers found.</div></td></tr>{% endfor %}
+{% endblock %}

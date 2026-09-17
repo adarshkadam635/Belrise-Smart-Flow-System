@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Planning {{ dispatch.dispatch_id }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div><div class="row"><span class="page-title">Dispatch Planning &mdash; {{ dispatch.dispatch_id }}</span>{% badge dispatch.status dispatch.get_status_display %}</div>
+    <div class="page-sub">{{ dispatch.customer.name }}</div></div>
+  <div class="row"><a class="btn btn-sm" href="{% url 'portal:shipment' dispatch.dispatch_id %}">{% icon "ship" 14 %} Shipment</a></div>
+</div>
+
+<div class="grid grid-1-2">
+  <div class="card">
+    <div class="card-head">{% icon "clipboard-list" 16 %}<h3>Dispatch Items</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Production ID</th><th>Product</th><th class="num">Qty</th><th class="num">Packages</th></tr></thead>
+      <tbody>{% for i in dispatch.items.all %}
+        <tr><td class="mono t-strong">{{ i.production_order.production_id }}</td><td>{{ i.product.name }}</td>
+          <td class="num">{{ i.quantity }}</td><td class="num">{{ i.package_count }}</td></tr>
+      {% empty %}<tr><td colspan="4"><div class="empty">No items.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "map" 16 %}<h3>Transport Details</h3></div>
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="grid grid-2">
+          <div class="field"><label for="vehicle_number">Vehicle No.</label>
+            <input type="text" id="vehicle_number" name="vehicle_number" value="{{ dispatch.vehicle_number }}"></div>
+          <div class="field"><label for="transporter">Transporter</label><select id="transporter" name="transporter">
+            <option value="">&ndash;</option>
+            {% for t in transporters %}<option value="{{ t.pk }}" {% if dispatch.transporter_id == t.pk %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+          </select></div>
+          <div class="field"><label for="driver_name">Driver Name</label>
+            <input type="text" id="driver_name" name="driver_name" value="{{ dispatch.driver_name }}"></div>
+          <div class="field"><label for="driver_contact">Contact</label>
+            <input type="text" id="driver_contact" name="driver_contact" value="{{ dispatch.driver_contact }}"></div>
+          <div class="field"><label for="route">Route</label>
+            <input type="text" id="route" name="route" value="{{ dispatch.route }}"></div>
+          <div class="field"><label for="planned_date">Planned Date</label>
+            <input type="date" id="planned_date" name="planned_date" value="{{ dispatch.planned_date|date:'Y-m-d' }}"></div>
+        </div>
+        <div class="field"><label for="remarks">Remarks</label><textarea id="remarks" name="remarks">{{ dispatch.remarks }}</textarea></div>
+        <div class="row end"><button class="btn btn-primary" type="submit">Save Plan</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

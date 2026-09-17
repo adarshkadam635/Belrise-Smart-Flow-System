@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Rework / Rejection{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Rework / Rejection ({{ process.name }})</div></div>
+
+<div class="pill-tabs">
+  <a class="pill {% if tab == 'rework' %}active{% endif %}" href="?tab=rework">Rework <span class="count">({{ rework_count }})</span></a>
+  <a class="pill {% if tab == 'rejection' %}active{% endif %}" href="?tab=rejection">Rejection <span class="count">({{ rejection_count }})</span></a>
+</div>
+
+<div class="card"><div class="table-wrap"><table class="data">
+{% if tab == 'rejection' %}
+  <thead><tr><th>Ref No.</th><th>Production ID</th><th class="num">Qty</th><th>Approved Reason</th><th>Date</th><th>Status</th></tr></thead>
+  <tbody>{% for r in page_obj %}
+    <tr><td class="mono t-strong">{{ r.reference_no }}</td><td class="mono">{{ r.production_id|dash }}</td>
+      <td class="num">{{ r.quantity }}</td><td>{{ r.reason.name }}</td>
+      <td>{{ r.rejection_date|date:"d/m/Y" }}</td><td>{% badge r.status r.get_status_display %}</td></tr>
+  {% empty %}<tr><td colspan="6"><div class="empty">No rejections.</div></td></tr>{% endfor %}</tbody>
+{% else %}
+  <thead><tr><th>Ref No.</th><th>Production ID</th><th class="num">Qty</th><th>Reason</th><th>Operator</th><th>Date</th><th>Status</th></tr></thead>
+  <tbody>{% for r in page_obj %}
+    <tr><td class="mono t-strong">{{ r.reference_no }}</td><td class="mono">{{ r.production_id|dash }}</td>
+      <td class="num">{{ r.quantity }}</td><td>{{ r.reason }}</td>
+      <td>{{ r.operator.full_name|default:"&ndash;" }}</td><td>{{ r.rework_date|date:"d/m/Y" }}</td>
+      <td>{% badge r.status r.get_status_display %}</td></tr>
+  {% empty %}<tr><td colspan="7"><div class="empty">No rework records.</div></td></tr>{% endfor %}</tbody>
+{% endif %}
+</table></div>
+{% include "partials/_pagination.html" %}
+</div>
+{% endblock %}

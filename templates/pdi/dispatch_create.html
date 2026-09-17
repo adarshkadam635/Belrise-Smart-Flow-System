@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% load icons %}
+{% block title %}Create Dispatch Order{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Create Dispatch Order</div></div>
+<div class="card" style="max-width:760px">
+  <div class="card-head">{% icon "truck" 16 %}<h3>New Dispatch Order</h3></div>
+  <div class="card-body">
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    {% if blocking %}
+      <div class="alert alert-warn"><strong>{{ candidate.production_id }} cannot be released yet:</strong>
+        <ul>{% for b in blocking %}<li>{{ b }}</li>{% endfor %}</ul></div>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="grid grid-2">
+        <div class="field"><label for="production_id">Production ID *</label>
+          <select id="production_id" name="production_id" required>
+            <option value="">Select a packed Production ID</option>
+            {% for o in ready %}<option value="{{ o.production_id }}">{{ o.production_id }} &mdash; {{ o.product.name }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="customer">Customer *</label><select id="customer" name="customer" required>
+          <option value="">Select</option>{% for c in customers %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="quantity">Quantity *</label><input type="number" id="quantity" name="quantity" min="1" required></div>
+        <div class="field"><label for="planned_date">Planned Date</label><input type="date" id="planned_date" name="planned_date"></div>
+        <div class="field"><label for="vehicle_number">Vehicle No.</label><input type="text" id="vehicle_number" name="vehicle_number" placeholder="MP-09-1234"></div>
+        <div class="field"><label for="transporter">Transporter</label><select id="transporter" name="transporter">
+          <option value="">&ndash;</option>{% for t in transporters %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="driver_name">Driver Name</label><input type="text" id="driver_name" name="driver_name"></div>
+        <div class="field"><label for="driver_contact">Contact</label><input type="text" id="driver_contact" name="driver_contact"></div>
+      </div>
+      <div class="field"><label for="route">Route</label><input type="text" id="route" name="route" placeholder="Indore → Pune"></div>
+      <div class="field"><label for="remarks">Remarks</label><textarea id="remarks" name="remarks" placeholder="Handle with care"></textarea></div>
+
+      <div class="hint-box mb-14">
+        <strong>Release rules (enforced server-side):</strong> production complete &rarr; final inspection passed
+        &rarr; PDI approved &rarr; packing completed. An override requires an authorised user and a reason, and is audited.
+      </div>
+      <div class="field">
+        <label class="row" style="font-weight:500;color:var(--ink-soft)">
+          <input type="checkbox" name="override" style="width:auto;height:auto"> Override release rules</label>
+        <input type="text" name="override_reason" placeholder="Reason for override (required when overriding)">
+      </div>
+      <div class="row end"><a class="btn" href="{% url 'portal:dispatch_orders' %}">Cancel</a>
+        <button class="btn btn-primary" type="submit">Create Dispatch Order</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

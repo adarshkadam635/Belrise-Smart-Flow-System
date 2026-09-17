@@ -1,0 +1,40 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block actions %}
+  <a class="btn btn-sm" href="?export=xlsx{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">{% icon "download" 14 %} Export</a>
+  <a class="btn btn-primary btn-sm" href="/django-admin/master_data/product/add/">{% icon "plus" 14 %} Add Product</a>
+{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search product name, code..."></div>
+  <select name="category" onchange="this.form.submit()">
+    <option value="">All Categories</option>
+    {% for c in categories %}<option value="{{ c }}" {% if request.GET.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+  </select>
+  <select name="customer" onchange="this.form.submit()">
+    <option value="">All Customers</option>
+    {% for c in customers %}<option value="{{ c.pk }}" {% if request.GET.customer == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th>Product Code</th><th>Product Name</th><th>Part Number</th><th>Category</th>
+<th>Customer</th><th>Drawing No.</th><th>Status</th><th></th>
+{% endblock %}
+{% block tbody %}
+{% for p in page_obj %}
+<tr>
+  <td class="mono t-strong">{{ p.product_code }}</td>
+  <td>{{ p.name }}</td>
+  <td class="mono">{{ p.part_number|dash }}</td>
+  <td>{{ p.category|dash }}</td>
+  <td>{{ p.customer.name|default:"&ndash;" }}</td>
+  <td class="mono">{{ p.drawing_number|dash }}</td>
+  <td>{% badge p.status_label %}</td>
+  <td><a class="btn btn-sm" href="{% url 'portal:md_product_detail' p.product_code %}">View</a></td>
+</tr>
+{% empty %}
+<tr><td colspan="8"><div class="empty"><div class="big">No products found</div>Adjust your filters or add a product.</div></td></tr>
+{% endfor %}
+{% endblock %}

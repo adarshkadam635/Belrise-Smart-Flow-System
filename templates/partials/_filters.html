@@ -1,0 +1,20 @@
+{% load icons %}
+<form class="filters" method="get">
+  <div class="search-inline">
+    <span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="{{ search_placeholder|default:'Search...' }}">
+  </div>
+  {% for f in filter_selects %}
+    <select name="{{ f.name }}" onchange="this.form.submit()">
+      <option value="">{{ f.label }}</option>
+      {% for opt in f.options %}
+        <option value="{{ opt.value }}" {% if opt.value == f.selected %}selected{% endif %}>{{ opt.label }}</option>
+      {% endfor %}
+    </select>
+  {% endfor %}
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+  {% if export_url %}
+    <a class="btn btn-sm" href="{{ export_url }}">{% icon "download" 14 %} Export</a>
+  {% endif %}
+  {% block filter_extra %}{% endblock %}
+</form>

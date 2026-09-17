@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}PDI Inspection {{ pdi.pdi_id }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div><div class="row"><span class="page-title">PDI Inspection &mdash; {{ pdi.pdi_id }}</span>{% badge pdi.status pdi.get_status_display %}</div>
+    <div class="page-sub">{{ pdi.production_id }} &middot; {{ pdi.product.name }}</div></div>
+</div>
+
+<div class="grid grid-1-2">
+  <div class="card">
+    <div class="card-head">{% icon "info" 16 %}<h3>PDI Details</h3></div>
+    <div class="card-body"><dl class="kv">
+      <dt>PDI ID</dt><dd class="mono">{{ pdi.pdi_id }}</dd>
+      <dt>Production ID</dt><dd class="mono">{{ pdi.production_id }}</dd>
+      <dt>Product</dt><dd>{{ pdi.product.name }}</dd>
+      <dt>Quantity</dt><dd>{{ pdi.quantity }}</dd>
+      <dt>Batch / Lot</dt><dd>{{ pdi.batch_label }}</dd>
+      <dt>Customer</dt><dd>{{ pdi.customer.name|default:"&ndash;" }}</dd>
+      <dt>Status</dt><dd>{% badge pdi.status pdi.get_status_display %}</dd>
+    </dl></div>
+  </div>
+
+  <div class="card" data-checksheet>
+    <div class="card-head">{% icon "clipboard-check" 16 %}<h3>Inspection Checklist</h3></div>
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th class="num">#</th><th>Inspection Parameter</th><th>Specification</th>
+            <th class="num">Actual</th><th>Result</th></tr></thead>
+          <tbody>
+            {% for row in checklist %}
+            <tr data-lower="" data-upper="">
+              <td class="num">{{ forloop.counter }}</td>
+              <td class="t-strong">{{ row.parameter }}
+                <input type="hidden" name="parameter_{{ row.index }}" value="{{ row.parameter }}"></td>
+              <td>{{ row.specification }}
+                <input type="hidden" name="spec_{{ row.index }}" value="{{ row.specification }}"></td>
+              <td class="num"><input type="text" name="actual_{{ row.index }}" data-actual
+                     value="{{ row.actual_value }}" style="height:30px;text-align:right"></td>
+              <td data-result>{% if row.result %}{% badge row.result %}{% else %}<span class="t-muted t-xs">&mdash;</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table></div>
+        <div class="field mt-14"><label for="remarks">Remarks</label>
+          <textarea id="remarks" name="remarks" placeholder="All parameters within specification.">{{ inspection.remarks|default:'' }}</textarea></div>
+        <div class="row end"><button class="btn btn-primary" type="submit">Submit Inspection</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% load static icons %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operator Login &middot; {{ BRANDING.product }}</title>
+<link rel="stylesheet" href="{% static 'css/budve.css' %}">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2316A34A'/><text x='16' y='22' font-size='16' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>B</text></svg>">
+</head>
+<body>
+<div class="op-shell">
+  <nav class="op-side">
+    <div class="op-brand">BUDVE SmartFlow</div>
+    <span class="op-nav active">{% icon "home" 16 %} Home</span>
+    <span class="op-nav">{% icon "file-image" 16 %} Drawing</span>
+    <span class="op-nav">{% icon "git-branch" 16 %} PFD</span>
+    <span class="op-nav">{% icon "alert-triangle" 16 %} PFMEA</span>
+    <span class="op-nav">{% icon "clipboard-check" 16 %} Control Plan</span>
+    <span class="op-nav">{% icon "package" 16 %} Packing Standard</span>
+  </nav>
+
+  <div class="op-main">
+    <div class="auth-shell" style="min-height:calc(100vh)">
+      <div class="auth-panel">
+        <div class="auth-card">
+          <div class="auth-brand">
+            <div class="brand-mark">B</div>
+            <div>
+              <div style="font-weight:700;font-size:13.5px;letter-spacing:.06em">BELRISE INDUSTRIES</div>
+              <div style="font-size:11px;color:var(--muted)">{{ BRANDING.product }}</div>
+            </div>
+          </div>
+
+          <h1>Operator Login</h1>
+          <p class="sub">Access your assigned production work</p>
+
+          {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+          <form method="post" novalidate>
+            {% csrf_token %}
+            <div class="field">
+              <label for="employee_id">User ID</label>
+              <input type="text" id="employee_id" name="employee_id" value="{{ employee_id }}"
+                     autocomplete="username" autofocus required placeholder="OP-BND-001"
+                     inputmode="text" autocapitalize="characters">
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <div class="pw-wrap">
+                <input type="password" id="password" name="password" autocomplete="current-password" required>
+                <button type="button" class="eye" data-toggle-password="password" aria-label="Show password">{% icon "eye" 17 %}</button>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block btn-lg" type="submit">Login</button>
+          </form>
+        </div>
+      </div>
+      <div class="auth-aside">
+        <div>
+          <div class="big">Precision<br>People<br>Production</div>
+          <div class="small">A Better Tomorrow</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="{% static 'js/budve.js' %}" defer></script>
+</body>
+</html>

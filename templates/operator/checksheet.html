@@ -1,0 +1,52 @@
+{% extends "operator/base.html" %}{% load icons budve %}
+{% block title %}{{ process.name }} Checksheet{% endblock %}
+{% block content %}
+<div class="crumbs">
+  <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_product' order.production_id %}">{{ order.production_id }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_operations' order.production_id component.part_number %}">{{ component.part_number }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_operation' order.production_id component.part_number process.slug %}">{{ process.name }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">Checksheet</span>
+</div>
+
+<div class="card" data-checksheet>
+  <div class="card-head">{% icon "clipboard-check" 16 %}<h3>{{ process.name }} Checksheet</h3>
+    <div class="spacer"></div>
+    <span class="t-xs t-muted">{{ component.part_number }} &middot; {{ component.name }}</span></div>
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th class="num">Sr. No.</th><th>Parameter</th><th>Specification (From Drawing)</th>
+          <th class="num">Actual Value</th><th>Result</th></tr></thead>
+        <tbody>
+          {% for p in parameters %}
+          <tr data-lower="{{ p.lower_limit|default_if_none:'' }}" data-upper="{{ p.upper_limit|default_if_none:'' }}">
+            <td class="num">{{ forloop.counter }}</td>
+            <td class="t-strong">{{ p.name }}</td>
+            <td>{{ p.specification|dash }}</td>
+            <td class="num"><input type="text" name="actual_{{ p.pk }}" data-actual inputmode="decimal"
+                   style="height:32px;text-align:right" placeholder="&mdash;"></td>
+            <td data-result><span class="t-muted t-xs">&mdash;</span></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5"><div class="empty"><div class="big">No checksheet configured</div>
+            Ask your supervisor to define quality parameters for this part and operation.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+
+      <div class="field mt-14"><label for="remark">Inspector Remark (Optional)</label>
+        <input type="text" id="remark" name="remark" placeholder="All parameters within specification."></div>
+
+      <div class="hint-box mb-14">PASS/FAIL is decided by the server from the drawing tolerances.
+        A FAIL puts this operation on QC hold and notifies Quality.</div>
+
+      <button class="btn btn-primary btn-block btn-lg" type="submit">
+        Submit Checksheet &amp; Continue {% icon "arrow-right" 16 %}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

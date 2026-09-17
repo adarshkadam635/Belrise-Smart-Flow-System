@@ -1,0 +1,71 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}System Settings{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">System Settings</div></div>
+
+<div class="grid grid-2 mb-14">
+  <div class="card"><div class="card-head">{% icon "building-2" 16 %}<h3>Organisation</h3></div>
+    <div class="card-body">
+      {% if organization %}
+      <dl class="kv">
+        <dt>Organisation</dt><dd>{{ organization.name }}</dd>
+        <dt>Legal Name</dt><dd>{{ organization.legal_name|dash }}</dd>
+        <dt>City / State</dt><dd>{{ organization.city|dash }}, {{ organization.state|dash }}</dd>
+        <dt>GSTIN</dt><dd class="mono">{{ organization.gstin|dash }}</dd>
+      </dl>
+      {% else %}<div class="empty">No organisation configured.</div>{% endif %}
+    </div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Plant</th><th>Code</th><th>Location</th><th>In-charge</th><th>Status</th></tr></thead>
+      <tbody>{% for p in plants %}
+        <tr><td>{{ p.name }}</td><td class="mono">{{ p.code }}</td><td>{{ p.location|dash }}</td>
+          <td>{{ p.incharge|dash }}</td><td>{% badge p.status_label %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </div>
+
+  <div class="card"><div class="card-head">{% icon "settings" 16 %}<h3>Configuration</h3></div>
+    <div class="card-body"><dl class="kv">
+      {% for key, value in config.items %}<dt>{{ key }}</dt><dd class="t-xs">{{ value }}</dd>{% endfor %}
+    </dl></div>
+    <div class="card-head" style="border-top:1px solid var(--line-soft)">{% icon "server" 16 %}<h3>System Status</h3></div>
+    <div class="card-body tight"><div class="status-list">
+      {% for s in system_status %}
+        <div class="status-row"><span class="dot {% if s.ok %}dot-green{% else %}dot-amber{% endif %}"></span>
+          <span>{{ s.label }}</span>
+          <span class="state {% if s.ok %}state-online{% else %}state-degraded{% endif %}">{{ s.state }}</span></div>
+      {% endfor %}
+    </div></div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card"><div class="card-head">{% icon "users" 16 %}<h3>Roles &amp; Permissions</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Role</th><th>Code</th><th class="num">Permissions</th><th>Type</th><th>Status</th></tr></thead>
+      <tbody>{% for r in roles %}
+        <tr><td>{{ r.name }}</td><td class="mono t-xs">{{ r.code }}</td>
+          <td class="num">{{ r.permissions.count }}</td>
+          <td>{% if r.is_system %}System{% else %}Custom{% endif %}</td>
+          <td>{% badge r.status_label %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="card"><div class="card-head">{% icon "clock" 16 %}<h3>Shifts &amp; Processes</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Shift</th><th>Plant</th><th>Window</th><th>Status</th></tr></thead>
+      <tbody>{% for s in shifts %}
+        <tr><td>{{ s.name }}</td><td>{{ s.plant.name }}</td><td>{{ s.window }}</td><td>{% badge s.status_label %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Process</th><th>Code</th><th class="num">Seq</th><th>Supervisor</th></tr></thead>
+      <tbody>{% for p in processes %}
+        <tr><td>{{ p.name }}</td><td class="mono t-xs">{{ p.code }}</td><td class="num">{{ p.sequence }}</td>
+          <td class="t-xs">{{ p.supervisor_label }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}

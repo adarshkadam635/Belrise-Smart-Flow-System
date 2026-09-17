@@ -1,0 +1,25 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}
+<div class="pill-tabs">
+  <a class="pill {% if tab == 'all' %}active{% endif %}" href="?tab=all">All <span class="count">({{ counts.all }})</span></a>
+  <a class="pill {% if tab == 'planned' %}active{% endif %}" href="?tab=planned">Planned <span class="count">({{ counts.planned }})</span></a>
+  <a class="pill {% if tab == 'transit' %}active{% endif %}" href="?tab=transit">In Transit <span class="count">({{ counts.transit }})</span></a>
+  <a class="pill {% if tab == 'delivered' %}active{% endif %}" href="?tab=delivered">Delivered <span class="count">({{ counts.delivered }})</span></a>
+  <a class="pill {% if tab == 'delayed' %}active{% endif %}" href="?tab=delayed">Delayed <span class="count">({{ counts.delayed }})</span></a>
+</div>
+{% endblock %}
+{% block actions %}<a class="btn btn-primary btn-sm" href="{% url 'portal:dispatch_create' %}">{% icon "plus" 14 %} Create Dispatch Order</a>{% endblock %}
+{% block thead %}<th>Dispatch ID</th><th>Customer</th><th>Vehicle</th><th class="num">Qty</th>
+<th>Status</th><th>Dispatch Date</th><th>Action</th>{% endblock %}
+{% block tbody %}
+{% for d in page_obj %}
+<tr><td class="mono t-strong">{{ d.dispatch_id }}</td><td>{{ d.customer.name }}</td>
+<td class="mono">{{ d.vehicle_number|dash }}</td><td class="num">{{ d.total_quantity }}</td>
+<td>{% badge d.status d.get_status_display %}</td>
+<td>{{ d.planned_date|date:"d/m/Y"|dash }}</td>
+<td class="row" style="gap:5px">
+  <a class="btn btn-sm btn-icon" href="{% url 'portal:dispatch_planning' d.dispatch_id %}" title="Plan">{% icon "map" 13 %}</a>
+  <a class="btn btn-sm btn-icon" href="{% url 'portal:shipment' d.dispatch_id %}" title="Shipment">{% icon "ship" 13 %}</a>
+</td></tr>
+{% empty %}<tr><td colspan="7"><div class="empty">No dispatch orders.</div></td></tr>{% endfor %}
+{% endblock %}

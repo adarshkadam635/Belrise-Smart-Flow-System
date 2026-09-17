@@ -1,0 +1,70 @@
+{% extends "base.html" %}{% load icons %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">{{ page_title }}</div></div>
+
+<div class="card" style="max-width:880px">
+  <div class="card-head">{% icon "users" 16 %}<h3>User &amp; Access</h3></div>
+  <div class="card-body">
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="grid grid-2">
+        <div class="field"><label for="employee_id">Employee ID / User ID *</label>
+          <input type="text" id="employee_id" name="employee_id" required
+                 value="{{ instance.employee_id|default:'' }}" {% if instance %}readonly{% endif %}
+                 placeholder="OP-BND-001" autocapitalize="characters"></div>
+        <div class="field"><label for="designation">Designation</label>
+          <input type="text" id="designation" name="designation" value="{{ instance.profile.designation|default:'' }}"></div>
+        <div class="field"><label for="first_name">First Name</label>
+          <input type="text" id="first_name" name="first_name" value="{{ instance.first_name|default:'' }}"></div>
+        <div class="field"><label for="last_name">Last Name</label>
+          <input type="text" id="last_name" name="last_name" value="{{ instance.last_name|default:'' }}"></div>
+        <div class="field"><label for="email">Email</label>
+          <input type="email" id="email" name="email" value="{{ instance.email|default:'' }}"></div>
+        <div class="field"><label for="phone">Phone</label>
+          <input type="text" id="phone" name="phone" value="{{ instance.phone|default:'' }}"></div>
+        <div class="field"><label for="password">{% if instance %}Reset Password{% else %}Password *{% endif %}</label>
+          <input type="password" id="password" name="password" minlength="8" {% if not instance %}required{% endif %}
+                 placeholder="{% if instance %}Leave blank to keep current{% else %}Minimum 8 characters{% endif %}"></div>
+        <div class="field"><label for="plant">Plant</label><select id="plant" name="plant">
+          <option value="">&ndash;</option>{% for p in plants %}<option value="{{ p.pk }}" {% if instance.profile.plant_id == p.pk %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="department">Department</label><select id="department" name="department">
+          <option value="">&ndash;</option>{% for d in departments %}<option value="{{ d.pk }}" {% if instance.profile.department_id == d.pk %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="process">Process</label><select id="process" name="process">
+          <option value="">&ndash;</option>{% for p in processes %}<option value="{{ p.pk }}" {% if instance.profile.process_id == p.pk %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="machine">Machine</label><select id="machine" name="machine">
+          <option value="">&ndash;</option>{% for m in machines %}<option value="{{ m.pk }}" {% if instance.profile.machine_id == m.pk %}selected{% endif %}>{{ m.machine_id }} &ndash; {{ m.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="shift">Shift</label><select id="shift" name="shift">
+          <option value="">&ndash;</option>{% for s in shifts %}<option value="{{ s.pk }}" {% if instance.profile.shift_id == s.pk %}selected{% endif %}>{{ s.name }} ({{ s.window }})</option>{% endfor %}</select></div>
+      </div>
+
+      <div class="field">
+        <label>Roles</label>
+        <div class="grid grid-3">
+          {% for r in roles %}
+          <label class="row" style="font-size:12.6px;font-weight:500;color:var(--ink-soft)">
+            <input type="checkbox" name="roles" value="{{ r.code }}" style="width:auto;height:auto"
+                   {% if r.code in assigned_roles %}checked{% endif %}> {{ r.name }}
+          </label>
+          {% endfor %}
+        </div>
+        <div class="help">The first selected role becomes the user's primary role and decides which portal they land in.</div>
+      </div>
+
+      {% if instance %}
+      <div class="field">
+        <label class="row" style="font-weight:500;color:var(--ink-soft)">
+          <input type="checkbox" name="is_active" style="width:auto;height:auto" {% if instance.is_active %}checked{% endif %}>
+          Account active
+        </label>
+      </div>
+      {% endif %}
+
+      <div class="row end"><a class="btn" href="{% url 'portal:hr_users' %}">Cancel</a>
+        <button class="btn btn-primary" type="submit">{% if instance %}Save Changes{% else %}Create User{% endif %}</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

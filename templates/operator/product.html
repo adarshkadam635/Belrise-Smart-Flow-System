@@ -1,0 +1,59 @@
+{% extends "operator/base.html" %}{% load icons budve %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block content %}
+<div class="crumbs">
+  <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <span>Production</span><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <span class="current">{{ order.production_id }}</span>
+</div>
+
+<div class="grid grid-2-1">
+  <div class="card">
+    <div class="card-body">
+      <div class="row" style="align-items:flex-start;gap:18px">
+        <div style="flex:0 0 160px">
+          {% if product.image %}<img src="{{ product.image.url }}" alt="{{ product.name }}"
+            style="width:160px;height:160px;object-fit:contain;background:#F8FAFC;border-radius:10px;border:1px solid var(--line)">
+          {% else %}<div class="thumb-lg" style="width:160px;height:160px;display:grid;place-items:center;color:var(--muted-2)">No image</div>{% endif %}
+        </div>
+        <div style="flex:1;min-width:220px">
+          <h2 style="font-size:20px;text-transform:uppercase">{{ product.name }}</h2>
+          <dl class="kv mt-14">
+            <dt>Production ID</dt><dd class="mono">{{ order.production_id }}</dd>
+            <dt>Part No.</dt><dd class="mono">{{ product.part_number|dash }}</dd>
+            <dt>Rev No. &amp; Date</dt><dd>{{ product.revision_label }}</dd>
+            <dt>Target Quantity</dt><dd>{{ order.target_quantity }} {{ product.uom }}</dd>
+            <dt>Completed Qty</dt><dd>{{ order.completed_quantity }} {{ product.uom }}</dd>
+            <dt>Pending Qty</dt><dd>{{ order.pending_quantity }} {{ product.uom }}</dd>
+            <dt>Due Date</dt><dd>{{ order.due_date|date:"d M Y"|dash }}</dd>
+            <dt>Customer</dt><dd>{{ order.customer.name|default:"&ndash;" }}</dd>
+            <dt>Status</dt><dd>{% badge order.status order.get_status_display %}</dd>
+          </dl>
+        </div>
+      </div>
+      <a class="btn btn-primary btn-block btn-lg mt-14" href="{% url 'portal:op_components' order.production_id %}">
+        View Components / Sub Parts {% icon "arrow-right" 16 %}</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "trending-up" 16 %}<h3>Production Progress</h3></div>
+    <div class="card-body" style="text-align:center">
+      <div class="donut" style="margin:0 auto">
+        <canvas data-kind="donut" data-chart='{"labels":["Completed","Pending"],"values":[{{ order.completed_quantity }},{{ order.pending_quantity }}],"colors":["#16A34A","#E2E8F0"]}'></canvas>
+        <div class="donut-center"><div><div class="v">{{ order.completion_percent }}%</div><div class="l">Completed</div></div></div>
+      </div>
+      <div class="grid grid-2 mt-14" style="text-align:left">
+        <div><div class="lbl">Target Qty</div><div class="t-strong">{{ order.target_quantity }}</div></div>
+        <div><div class="lbl">Completed</div><div class="t-strong" style="color:var(--ok-fg)">{{ order.completed_quantity }}</div></div>
+        <div><div class="lbl">Pending</div><div class="t-strong" style="color:var(--warn-fg)">{{ order.pending_quantity }}</div></div>
+        <div><div class="lbl">Due Date</div><div class="t-strong">{{ order.due_date|date:"d M Y"|dash }}</div></div>
+      </div>
+      <div class="divider"></div>
+      <img src="{{ qr }}" alt="QR" style="width:104px;height:104px">
+      <div class="mono t-xs t-muted">{{ order.production_id }}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'vendor/chart.umd.min.js' %}" defer></script>{% endblock %}

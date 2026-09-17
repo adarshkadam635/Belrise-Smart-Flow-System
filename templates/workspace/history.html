@@ -1,0 +1,33 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}{% endblock %}
+{% block actions %}<a class="btn btn-sm" href="?export=xlsx">{% icon "download" 14 %} Export</a>{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search production ID..."></div>
+  <input type="date" name="from" value="{{ request.GET.from|default:'' }}">
+  <input type="date" name="to" value="{{ request.GET.to|default:'' }}">
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th>Date</th><th>Production ID</th><th>Process</th><th class="num">Input</th><th class="num">Good</th>
+<th class="num">Rejected</th><th class="num">Rework</th>
+{% if process.tracks_consumables %}<th>Paint Batch</th>{% endif %}
+<th>Operator</th><th>Shift</th><th>Status</th>
+{% endblock %}
+{% block tbody %}
+{% for c in page_obj %}
+<tr>
+  <td>{{ c.count_date|date:"d/m/Y" }}</td>
+  <td class="mono t-strong">{{ c.production_id }}</td>
+  <td>{{ process.name }}</td>
+  <td class="num">{{ c.input_quantity }}</td><td class="num">{{ c.good_quantity }}</td>
+  <td class="num">{{ c.reject_quantity }}</td><td class="num">{{ c.rework_quantity }}</td>
+  {% if process.tracks_consumables %}<td class="mono t-xs">{{ c.paint_batch|dash }}</td>{% endif %}
+  <td>{{ c.operator.full_name|default:"&ndash;" }}</td>
+  <td>{{ c.shift.name|default:"&ndash;" }}</td>
+  <td>{% badge "COMPLETED" "Completed" %}</td>
+</tr>
+{% empty %}<tr><td colspan="11"><div class="empty">No production history.</div></td></tr>{% endfor %}
+{% endblock %}

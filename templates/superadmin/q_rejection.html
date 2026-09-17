@@ -1,0 +1,17 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}{% endblock %}
+{% block thead %}
+<th>Ref No.</th><th>Production ID</th><th>Process</th><th class="num">Qty</th><th>Approved Reason</th>
+<th>Note</th><th>Date</th><th>Status</th>
+{% endblock %}
+{% block tbody %}
+{% for r in page_obj %}
+<tr><td class="mono t-strong">{{ r.reference_no }}</td><td class="mono">{{ r.production_id|dash }}</td>
+<td>{{ r.process.name|dash }}</td><td class="num">{{ r.quantity }}</td><td>{{ r.reason.name }}</td>
+<td class="t-xs">{{ r.reason_note|dash }}</td><td>{{ r.rejection_date|date:"d/m/Y" }}</td>
+<td>{% badge r.status r.get_status_display %}</td></tr>
+{% empty %}<tr><td colspan="8"><div class="empty">No rejections recorded.</div></td></tr>{% endfor %}
+{% endblock %}
+{% block after %}
+<div class="hint-box mt-14">Every rejection must cite an approved reason from the master list; ad-hoc reasons are refused server-side.</div>
+{% endblock %}

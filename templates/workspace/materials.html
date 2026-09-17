@@ -1,0 +1,11 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block thead %}<th>Material Code</th><th>Material Name</th><th>Type</th><th>UOM</th>
+<th class="num">Current Stock</th><th class="num">Minimum Stock</th><th>Status</th>{% endblock %}
+{% block tbody %}
+{% for m in page_obj %}
+<tr><td class="mono t-strong">{{ m.material_code }}</td><td>{{ m.name }}</td>
+<td>{{ m.get_material_type_display }}</td><td>{{ m.uom }}</td>
+<td class="num">{{ m.current_stock|floatformat:"-3" }}</td><td class="num">{{ m.minimum_stock|floatformat:"-3" }}</td>
+<td>{% badge m.stock_status m.stock_status_label %}</td></tr>
+{% empty %}<tr><td colspan="7"><div class="empty">No materials.</div></td></tr>{% endfor %}
+{% endblock %}

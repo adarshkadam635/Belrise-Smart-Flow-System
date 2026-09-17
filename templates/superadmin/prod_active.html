@@ -1,0 +1,24 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search Production ID or product..."></div>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th>Production ID</th><th>Product</th><th class="num">Target</th><th class="num">Completed</th>
+<th class="num">Pending</th><th>Current Stage</th><th>Status</th><th>Due Date</th><th>Action</th>
+{% endblock %}
+{% block tbody %}
+{% for o in page_obj %}
+<tr>
+  <td class="mono t-strong">{{ o.production_id }}</td><td>{{ o.product.name }}</td>
+  <td class="num">{{ o.target_quantity }}</td><td class="num">{{ o.completed_quantity }}</td>
+  <td class="num">{{ o.pending_quantity }}</td><td>{{ o.current_process.name|default:"&ndash;" }}</td>
+  <td>{% badge o.status o.get_status_display %}</td><td>{{ o.due_date|date:"d/m/Y"|dash }}</td>
+  <td><a class="btn btn-sm" href="{% url 'portal:prod_order_detail' o.production_id %}">View</a></td>
+</tr>
+{% empty %}<tr><td colspan="9"><div class="empty">No active production.</div></td></tr>{% endfor %}
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Routing{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Routing</div></div>
+{% include "partials/_master_tabs.html" %}
+
+<div class="card mb-14">
+  <div class="card-body tight">
+    <form class="filters" method="get" style="margin:0">
+      <label class="lbl" style="margin:0 6px 0 0;align-self:center">Product:</label>
+      <select name="product" onchange="this.form.submit()" style="min-width:300px">
+        {% for p in products %}
+          <option value="{{ p.product_code }}" {% if product and p.pk == product.pk %}selected{% endif %}>{{ p.name }} ({{ p.product_code }})</option>
+        {% endfor %}
+      </select>
+      {% if routing %}<span class="badge badge-blue">Rev {{ routing.revision }}</span>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">{% icon "route" 16 %}<h3>Routing{% if product %} &mdash; {{ product.name }}{% endif %}</h3></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr>
+        <th class="num">Step</th><th>Process</th><th>Operation</th><th>Machine</th>
+        <th class="num">Std. Time (min)</th><th>Required</th><th>Skip Allowed</th><th>Quality Gate</th>
+      </tr></thead>
+      <tbody>
+        {% for s in steps %}
+        <tr>
+          <td class="num t-strong">{{ s.step_no }}</td>
+          <td>{{ s.process.name }}</td>
+          <td>{{ s.operation.name|dash }}</td>
+          <td class="mono">{{ s.machine.machine_id|dash }}</td>
+          <td class="num">{{ s.standard_time_min|floatformat:1 }}</td>
+          <td>{% if s.is_required %}{% badge "PASS" "Yes" %}{% else %}<span class="t-muted">No</span>{% endif %}</td>
+          <td>{% if s.skip_allowed %}{% badge "PENDING" "Yes" %}{% else %}<span class="t-muted">No</span>{% endif %}</td>
+          <td>{% if s.quality_gate %}{% badge "PASS" "Enforced" %}{% else %}<span class="t-muted">Off</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8"><div class="empty">No active routing for this product.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-foot t-xs t-muted">
+    The routing sequence is enforced server-side: a step cannot start until every earlier required step is complete.
+  </div>
+</div>
+{% endblock %}

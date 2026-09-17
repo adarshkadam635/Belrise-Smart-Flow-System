@@ -1,0 +1,22 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block thead %}
+<th class="num">Seq</th><th>Process Code</th><th>Process Name</th><th>Supervisor</th>
+<th class="num">Machines</th><th class="num">Operations</th><th>Multi-stage</th><th>Consumables</th><th>Status</th><th></th>
+{% endblock %}
+{% block tbody %}
+{% for p in processes %}
+<tr>
+  <td class="num">{{ p.sequence }}</td>
+  <td class="mono t-strong">{{ p.code }}</td>
+  <td>{{ p.name }}</td>
+  <td>{{ p.supervisor_label }}</td>
+  <td class="num">{{ p.machine_count }}</td>
+  <td class="num">{{ p.operation_count }}</td>
+  <td>{% if p.requires_stages %}{% badge "PASS" "Yes" %}{% else %}<span class="t-muted">No</span>{% endif %}</td>
+  <td>{% if p.tracks_consumables %}{% badge "PASS" "Yes" %}{% else %}<span class="t-muted">No</span>{% endif %}</td>
+  <td>{% badge p.status_label %}</td>
+  <td>{% if p.code != "PDI" %}<a class="btn btn-sm" href="{% url 'portal:ws_dashboard' p.slug %}">Workspace</a>
+      {% else %}<a class="btn btn-sm" href="{% url 'portal:pdi_dashboard' %}">Workspace</a>{% endif %}</td>
+</tr>
+{% endfor %}
+{% endblock %}

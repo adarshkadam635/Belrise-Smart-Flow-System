@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Machine Status{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Machine Status ({{ process.name }})</div></div>
+
+<div class="grid grid-4 mb-14">
+  {% include "partials/_kpi.html" with label="Running" value=summary.RUNNING icon_name="play" tone="green" %}
+  {% include "partials/_kpi.html" with label="Idle" value=summary.IDLE icon_name="pause" tone="amber" %}
+  {% include "partials/_kpi.html" with label="Maintenance" value=summary.MAINTENANCE icon_name="wrench" tone="blue" %}
+  {% include "partials/_kpi.html" with label="Breakdown" value=summary.BREAKDOWN icon_name="alert-triangle" tone="red" %}
+</div>
+
+<div class="card">
+  <div class="card-head">{% icon "gauge" 16 %}<h3>Machine Utilisation (Today)</h3></div>
+  <div class="card-body"><div class="bar-list">
+    {% for m in utilisation %}
+      <div class="bar-row">
+        <span class="t-xs"><span class="dot {% if m.status == 'RUNNING' %}dot-green{% elif m.status == 'IDLE' %}dot-amber{% elif m.status == 'BREAKDOWN' %}dot-red{% else %}dot-slate{% endif %}"></span>
+          {{ m.machine_id }}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:{{ m.utilisation }}%"></div></div>
+        <span class="bar-value">{{ m.utilisation }}%</span>
+      </div>
+    {% empty %}<div class="empty">No output recorded today.</div>{% endfor %}
+  </div></div>
+  <div class="card-foot t-xs t-muted">Utilisation is derived from today's good output per machine, relative to the best-performing machine.</div>
+</div>
+{% endblock %}

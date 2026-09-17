@@ -1,0 +1,29 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search operation..."></div>
+  <select name="process" onchange="this.form.submit()">
+    <option value="">All Processes</option>
+    {% for pr in processes %}<option value="{{ pr.code }}" {% if request.GET.process == pr.code %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th>Operation Code</th><th>Operation Name</th><th>Process</th><th class="num">Std. Time (min)</th><th>Stages</th><th>Status</th>
+{% endblock %}
+{% block tbody %}
+{% for o in page_obj %}
+<tr>
+  <td class="mono t-strong">{{ o.code }}</td>
+  <td>{{ o.name }}</td>
+  <td>{{ o.process.name }}</td>
+  <td class="num">{{ o.standard_time_min|floatformat:1 }}</td>
+  <td class="t-xs t-muted">{{ o.stages.count|default:"&ndash;" }}</td>
+  <td>{% badge o.status_label %}</td>
+</tr>
+{% empty %}
+<tr><td colspan="6"><div class="empty">No operations found.</div></td></tr>
+{% endfor %}
+{% endblock %}

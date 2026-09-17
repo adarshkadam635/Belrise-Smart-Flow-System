@@ -1,0 +1,56 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Maintenance{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div class="page-title">Maintenance ({{ process.name }} Machines)</div>
+  <div class="row"><button class="btn btn-primary btn-sm" onclick="document.getElementById('mrForm').scrollIntoView({behavior:'smooth'})">{% icon "plus" 14 %} Maintenance Request</button></div>
+</div>
+
+<div class="card mb-14">
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Machine ID</th><th>Machine Name</th><th>Status</th><th>Last Maintenance</th><th>Next Due</th><th>Action</th></tr></thead>
+    <tbody>{% for m in page_obj %}
+      <tr><td class="mono t-strong">{{ m.machine_id }}</td><td>{{ m.name }}</td>
+        <td>{% badge m.status %}</td><td>{{ m.last_maintenance|date:"d/m/Y"|dash }}</td>
+        <td {% if m.maintenance_overdue %}style="color:var(--bad-fg);font-weight:650"{% endif %}>{{ m.next_maintenance|date:"d/m/Y"|dash }}</td>
+        <td><a class="btn btn-sm btn-icon" href="/django-admin/master_data/machine/{{ m.pk }}/change/">{% icon "edit" 13 %}</a></td></tr>
+    {% empty %}<tr><td colspan="6"><div class="empty">No machines.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/_pagination.html" %}
+</div>
+
+<div class="grid grid-2-1">
+  <div class="card">
+    <div class="card-head">{% icon "wrench" 16 %}<h3>Recent Requests</h3></div>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Request No.</th><th>Machine</th><th>Type</th><th>Issue</th><th class="num">Downtime</th><th>Status</th></tr></thead>
+      <tbody>{% for r in requests %}
+        <tr><td class="mono">{{ r.request_no }}</td><td class="mono">{{ r.machine.machine_id }}</td>
+          <td>{{ r.get_request_type_display }}</td><td>{{ r.issue }}</td>
+          <td class="num">{{ r.downtime_label }}</td><td>{% badge r.status r.get_status_display %}</td></tr>
+      {% empty %}<tr><td colspan="6"><div class="empty">No requests.</div></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+
+  <div class="card" id="mrForm">
+    <div class="card-head">{% icon "plus" 16 %}<h3>New Maintenance Request</h3></div>
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="field"><label for="machine">Machine *</label><select id="machine" name="machine" required>
+          {% for m in machines %}<option value="{{ m.pk }}">{{ m.machine_id }} &ndash; {{ m.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="request_type">Type</label><select id="request_type" name="request_type">
+          <option value="PREVENTIVE">Preventive Maintenance</option>
+          <option value="BREAKDOWN">Breakdown</option>
+          <option value="CORRECTIVE">Corrective Maintenance</option></select></div>
+        <div class="field"><label for="priority">Priority</label><select id="priority" name="priority">
+          <option value="HIGH">High</option><option value="MEDIUM" selected>Medium</option><option value="LOW">Low</option></select></div>
+        <div class="field"><label for="issue">Issue *</label><input type="text" id="issue" name="issue" required></div>
+        <div class="field"><label for="description">Description</label><textarea id="description" name="description"></textarea></div>
+        <div class="row end"><button class="btn btn-primary" type="submit">Raise Request</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

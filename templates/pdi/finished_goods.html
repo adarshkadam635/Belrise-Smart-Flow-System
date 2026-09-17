@@ -1,0 +1,34 @@
+{% extends "list_base.html" %}{% load icons budve humanize %}
+{% block tabs %}{% endblock %}
+{% block summary %}
+<div class="grid grid-4 mb-14">
+  {% include "partials/_kpi.html" with label="Total Finished Qty" value=totals.finished|intcomma icon_name="boxes" tone="green" %}
+  {% include "partials/_kpi.html" with label="Available Qty" value=totals.available|intcomma icon_name="check-circle" tone="blue" %}
+  {% include "partials/_kpi.html" with label="Allocated" value=totals.allocated|intcomma icon_name="clipboard-list" tone="amber" %}
+  {% include "partials/_kpi.html" with label="In Dispatch" value=totals.in_dispatch|intcomma icon_name="truck" tone="teal" %}
+</div>
+{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search production ID, product, batch/lot..."></div>
+  <select name="product" onchange="this.form.submit()"><option value="">All Products</option>
+    {% for p in products %}<option value="{{ p.pk }}" {% if request.GET.product == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th>Production ID</th><th>Product Name</th><th class="num">Finished Qty</th><th class="num">Available Qty</th>
+<th>Batch / Lot</th><th>Location</th><th>Status</th><th>Action</th>
+{% endblock %}
+{% block tbody %}
+{% for f in page_obj %}
+<tr>
+  <td class="mono t-strong">{{ f.production_id }}</td><td>{{ f.product.name }}</td>
+  <td class="num">{{ f.finished_quantity }}</td><td class="num">{{ f.available_quantity }}</td>
+  <td>{{ f.batch_label }}</td><td>{{ f.location.code|dash }}</td>
+  <td>{% badge f.status f.status_label %}</td>
+  <td><a class="btn btn-sm btn-icon" href="{% url 'portal:pdi_order_create' %}?production_id={{ f.production_id }}" title="Raise PDI">{% icon "external-link" 13 %}</a></td>
+</tr>
+{% empty %}<tr><td colspan="8"><div class="empty">No finished goods in stock.</div></td></tr>{% endfor %}
+{% endblock %}

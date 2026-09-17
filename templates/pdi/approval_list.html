@@ -1,0 +1,12 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block tabs %}{% endblock %}
+{% block thead %}<th>PDI ID</th><th>Production ID</th><th>Product</th><th>Inspection Result</th><th>Status</th><th>Action</th>{% endblock %}
+{% block tbody %}
+{% for p in page_obj %}
+<tr><td class="mono t-strong">{{ p.pdi_id }}</td><td class="mono">{{ p.production_id }}</td>
+<td>{{ p.product.name }}</td>
+<td>{% if p.inspection.result %}{% badge p.inspection.result %}{% else %}<span class="t-muted">&ndash;</span>{% endif %}</td>
+<td>{% badge p.status p.get_status_display %}</td>
+<td><a class="btn btn-primary btn-sm" href="{% url 'portal:pdi_approval' p.pdi_id %}">Review</a></td></tr>
+{% empty %}<tr><td colspan="6"><div class="empty">Nothing awaiting approval.</div></td></tr>{% endfor %}
+{% endblock %}

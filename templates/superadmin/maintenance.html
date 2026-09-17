@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Maintenance{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Maintenance</div></div>
+
+<div class="grid grid-4 mb-14">
+  {% include "partials/_kpi.html" with label="Running" value=summary.RUNNING icon_name="play" tone="green" %}
+  {% include "partials/_kpi.html" with label="Idle" value=summary.IDLE icon_name="pause" tone="amber" %}
+  {% include "partials/_kpi.html" with label="Maintenance" value=summary.MAINTENANCE icon_name="wrench" tone="blue" %}
+  {% include "partials/_kpi.html" with label="Breakdown" value=summary.BREAKDOWN icon_name="alert-triangle" tone="red" %}
+</div>
+
+<div class="tabs">
+  <a class="tab {% if tab == 'requests' %}active{% endif %}" href="?tab=requests">Maintenance Requests</a>
+  <a class="tab {% if tab == 'history' %}active{% endif %}" href="?tab=history">Maintenance History</a>
+  <a class="tab {% if tab == 'machines' %}active{% endif %}" href="?tab=machines">Machines</a>
+</div>
+
+<div class="card"><div class="table-wrap"><table class="data">
+{% if tab == 'history' %}
+  <thead><tr><th>Date</th><th>Machine</th><th>Type</th><th>Performed By</th><th class="num">Downtime (min)</th><th>Work Done</th><th>Next Due</th></tr></thead>
+  <tbody>{% for h in page_obj %}
+    <tr><td>{{ h.performed_on|date:"d/m/Y" }}</td><td class="mono">{{ h.machine.machine_id }}</td>
+      <td>{{ h.get_maintenance_type_display }}</td><td>{{ h.performed_by.full_name|default:"&ndash;" }}</td>
+      <td class="num">{{ h.downtime_minutes }}</td><td class="t-xs">{{ h.work_done|dash }}</td>
+      <td>{{ h.next_due|date:"d/m/Y"|dash }}</td></tr>
+  {% empty %}<tr><td colspan="7"><div class="empty">No maintenance history.</div></td></tr>{% endfor %}</tbody>
+{% elif tab == 'machines' %}
+  <thead><tr><th>Machine ID</th><th>Machine Name</th><th>Process</th><th>Status</th>
+    <th>Last Maintenance</th><th>Next Due</th><th class="num">Interval (days)</th></tr></thead>
+  <tbody>{% for m in page_obj %}
+    <tr><td class="mono t-strong">{{ m.machine_id }}</td><td>{{ m.name }}</td><td>{{ m.process.name }}</td>
+      <td>{% badge m.status %}</td><td>{{ m.last_maintenance|date:"d/m/Y"|dash }}</td>
+      <td {% if m.maintenance_overdue %}style="color:var(--bad-fg);font-weight:650"{% endif %}>{{ m.next_maintenance|date:"d/m/Y"|dash }}</td>
+      <td class="num">{{ m.maintenance_interval_days }}</td></tr>
+  {% empty %}<tr><td colspan="7"><div class="empty">No machines.</div></td></tr>{% endfor %}</tbody>
+{% else %}
+  <thead><tr><th>Request No.</th><th>Machine</th><th>Type</th><th>Priority</th><th>Issue</th>
+    <th>Requested By</th><th>Technician</th><th class="num">Downtime</th><th>Status</th></tr></thead>
+  <tbody>{% for r in page_obj %}
+    <tr><td class="mono t-strong">{{ r.request_no }}</td><td class="mono">{{ r.machine.machine_id }}</td>
+      <td>{{ r.get_request_type_display }}</td><td>{% badge r.priority r.get_priority_display %}</td>
+      <td>{{ r.issue }}</td><td>{{ r.requested_by.full_name|default:"&ndash;" }}</td>
+      <td>{{ r.assigned_technician.full_name|default:"&ndash;" }}</td>
+      <td class="num">{{ r.downtime_label }}</td><td>{% badge r.status r.get_status_display %}</td></tr>
+  {% empty %}<tr><td colspan="9"><div class="empty">No maintenance requests.</div></td></tr>{% endfor %}</tbody>
+{% endif %}
+</table></div>
+{% include "partials/_pagination.html" %}
+</div>
+{% endblock %}

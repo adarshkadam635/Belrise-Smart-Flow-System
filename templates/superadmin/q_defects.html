@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}Defects{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">Defects</div></div>
+
+<div class="card mb-14">
+  <div class="card-head">{% icon "database" 16 %}<h3>Defect Catalogue (Master Data)</h3></div>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Defect Code</th><th>Defect Name</th><th>Process</th><th>Category</th><th>Severity</th><th>Status</th></tr></thead>
+    <tbody>{% for d in defect_types %}
+      <tr><td class="mono t-strong">{{ d.code }}</td><td>{{ d.name }}</td><td>{{ d.process.name }}</td>
+        <td>{{ d.category|dash }}</td><td>{% badge d.severity d.get_severity_display %}</td>
+        <td>{% badge d.status_label %}</td></tr>
+    {% empty %}<tr><td colspan="6"><div class="empty">No defect types configured.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="card">
+  <div class="card-head">{% icon "bug" 16 %}<h3>Recorded Defects</h3></div>
+  <form class="filters" method="get" style="padding:13px 16px 0">
+    <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+      <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search defect..."></div>
+    <select name="process" onchange="this.form.submit()"><option value="">All Processes</option>
+      {% for pr in processes %}<option value="{{ pr.code }}" {% if request.GET.process == pr.code %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}</select>
+    <select name="severity" onchange="this.form.submit()"><option value="">All Severity</option>
+      {% for v, l in severities %}<option value="{{ v }}" {% if request.GET.severity == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+  </form>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Defect</th><th>Production ID</th><th>Process</th><th class="num">Qty</th>
+      <th>Severity</th><th>Detected On</th><th>Status</th></tr></thead>
+    <tbody>{% for d in page_obj %}
+      <tr><td class="t-strong">{{ d.code }} &ndash; {{ d.name }}</td>
+        <td class="mono">{{ d.production_order.production_id|dash }}</td>
+        <td>{{ d.defect_type.process.name }}</td><td class="num">{{ d.quantity }}</td>
+        <td>{% badge d.severity d.get_severity_display %}</td>
+        <td>{{ d.detected_on|date:"d/m/Y" }}</td><td>{% badge d.status d.get_status_display %}</td></tr>
+    {% empty %}<tr><td colspan="7"><div class="empty">No defects recorded.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/_pagination.html" %}
+</div>
+{% endblock %}

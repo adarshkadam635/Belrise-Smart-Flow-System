@@ -1,0 +1,33 @@
+{% load static budve icons %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ BRANDING.product }}{% endblock %} &middot; {{ BRANDING.product }}</title>
+<meta name="description" content="{{ BRANDING.company }} - {{ BRANDING.tagline }}">
+<link rel="stylesheet" href="{% static 'css/budve.css' %}">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2316A34A'/><text x='16' y='22' font-size='16' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>B</text></svg>">
+<script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+<script src="{% static 'vendor/chart.umd.min.js' %}" defer></script>
+{% block head_extra %}{% endblock %}
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<div class="app">
+  {% include "partials/_sidebar.html" %}
+  <div class="main">
+    {% include "partials/_topbar.html" %}
+    <div class="content">
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{% if message.tags == 'error' %}error{% elif message.tags == 'success' %}ok{% elif message.tags == 'warning' %}warn{% else %}info{% endif %}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+    {% include "partials/_footer.html" %}
+  </div>
+</div>
+<script src="{% static 'js/budve.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
