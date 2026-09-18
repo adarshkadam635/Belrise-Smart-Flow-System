@@ -1,5 +1,5 @@
 /* =========================================================================
-   BUDVE SmartFlow - BELRISE INDUSTRIES
+  BELRISE SMART FLOW - BELRISE INDUSTRIES
    Industrial MES/QMS design system.
    ========================================================================= */
 
@@ -78,9 +78,10 @@ img { max-width: 100%; }
 .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); border-radius: 3px; }
 
 .brand {
-  display: flex; align-items: center; gap: 10px;
-  padding: 16px 18px 12px;
+  display: flex; align-items: center;
+  padding: 18px 18px 14px;
 }
+.brand-logo { display: block; width: 184px; height: 54px; object-fit: contain; object-position: left center; }
 .brand-mark {
   width: 34px; height: 34px; border-radius: 8px;
   background: linear-gradient(135deg, var(--green-600), var(--teal-600));
@@ -91,6 +92,21 @@ img { max-width: 100%; }
 .brand-text { line-height: 1.1; }
 .brand-name { color: #fff; font-weight: 700; font-size: 13.5px; letter-spacing: .06em; }
 .brand-sub { color: #7DD3A8; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
+
+.sidebar-visual {
+  position: relative; margin: 0 14px 14px; height: 92px; overflow: hidden;
+  border: 1px solid rgba(91, 166, 255, .38); border-radius: 10px;
+  background: #03101f; box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+.sidebar-visual img { width: 100%; height: 100%; object-fit: cover; opacity: .72; }
+.sidebar-visual::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, transparent 15%, rgba(3, 16, 31, .78) 100%);
+}
+.sidebar-visual-label {
+  position: absolute; left: 10px; bottom: 8px; z-index: 1;
+  color: #E8F3FF; font-size: 10px; font-weight: 750; letter-spacing: .18em;
+}
 
 .workspace-label {
   margin: 4px 14px 12px;
@@ -527,6 +543,7 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .auth-card h1 { font-size: 20px; margin-bottom: 3px; }
 .auth-card .sub { font-size: 12.8px; color: var(--muted); margin-bottom: 18px; }
 .auth-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+.auth-logo { display: block; width: 176px; height: 50px; object-fit: contain; object-position: left center; }
 .auth-aside {
   display: grid; place-items: center; padding: 40px; color: #fff; text-align: center;
   background:
@@ -556,6 +573,7 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   position: sticky; top: 0; height: 100vh;
 }
 .op-side .op-brand { color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px 14px; letter-spacing: .04em; }
+.op-side .op-brand img { display: block; width: 116px; height: 42px; object-fit: contain; object-position: left center; }
 .op-nav {
   display: flex; align-items: center; gap: 8px; padding: 10px 10px;
   border-radius: 9px; color: #B6C6D8; font-size: 12.2px; font-weight: 600;

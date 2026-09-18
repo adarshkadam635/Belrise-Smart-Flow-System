@@ -271,7 +271,7 @@ CORS_ALLOWED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="http://localhost:
 # --------------------------------------------------------------------------
 BRANDING = {
     "company": "BELRISE INDUSTRIES",
-    "product": "BUDVE SmartFlow",
+    "product": "BELRISE SMART FLOW",
     "tagline": "Integrated Manufacturing & Quality Management System",
     "footer_note": "From Process to Progress",
     "strapline": "Manufacturing • Quality • Growth",

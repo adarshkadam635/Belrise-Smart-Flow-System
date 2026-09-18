@@ -1,9 +1,9 @@
-# BUDVE SmartFlow
+# BELRISE SMART FLOW
 
 **BELRISE INDUSTRIES** — Integrated Manufacturing + Quality + Traceability Management System
 
-A production-ready Django/PostgreSQL MES/QMS built from the BUDVE SmartFlow reference
-design. It replaces the browser-`localStorage` prototype with a real backend: every
+A production-ready Django/PostgreSQL MES/QMS for Belrise Industries. It replaces the
+browser-`localStorage` prototype with a real backend: every
 production, quality, inventory, PDI and dispatch decision is validated and stored
 server-side, and every critical change is written to an immutable audit trail.
 
@@ -23,7 +23,27 @@ server-side, and every critical change is written to an immutable audit trail.
 
 ---
 
-## Quick start (Docker — recommended)
+## Quick start, Windows local development
+
+Use this path when Docker/PostgreSQL is not running. The repository includes
+`db.sqlite3`, and the local `.env` is configured to use it.
+
+```powershell
+.[0mvenv\Scripts\Activate.ps1  # only if you created a virtual environment
+python -m pip install -r requirements-dev.txt
+python manage.py check
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver 0.0.0.0:8000
+```
+
+Open <http://127.0.0.1:8000/>. Use `/login/` for admin and `/operator/login/`
+for shop-floor operators. The seeded password is `Belrise@2026`.
+
+To create a clean local database, stop the server, remove `db.sqlite3`, then run
+the `migrate` and `seed_demo` commands again.
+
+## Quick start (Docker)
 
 ```bash
 cp .env.example .env            # then edit DJANGO_SECRET_KEY and the DB password
@@ -36,21 +56,11 @@ docker compose exec web python manage.py createsuperuser   # optional
 
 Open <http://localhost:8000/> (or <http://localhost/> through nginx).
 
-## Quick start (local, without Docker)
+Docker Compose overrides `USE_SQLITE` and uses the `db` PostgreSQL service even
+though the local `.env` is configured for SQLite. Do not run local `python manage.py`
+commands against the Docker environment; use `docker compose exec web ...` instead.
 
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env
-
-# PostgreSQL is the target database. For a quick offline look you can set
-# USE_SQLITE=True in .env instead.
-python manage.py migrate
-python manage.py seed_demo
-python manage.py runserver 0.0.0.0:8000
-```
-
-`make install migrate seed run test lint build` wrap the same commands.
+`make install migrate seed run test lint build` wrap the local commands.
 
 ---
 
@@ -195,6 +205,8 @@ Charts are **Chart.js**; QR scanning uses **html5-qrcode**. All three libraries 
 vendored under `static/vendor/`, so the shop floor works with no CDN access.
 
 No build step is required. `python manage.py collectstatic` is the only asset task.
+Brand assets are `static/img/logo.png` and `static/img/Nav.jpg`; the shared product
+name is **BELRISE SMART FLOW**.
 
 ---
 

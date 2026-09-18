@@ -1,11 +1,11 @@
-{% load icons %}
+{% load static icons %}
 <aside class="sidebar">
   <div class="brand">
-    <div class="brand-mark">B</div>
-    <div class="brand-text">
-      <div class="brand-name">BELRISE</div>
-      <div class="brand-sub">Industries</div>
-    </div>
+    <img class="brand-logo" src="{% static 'img/logo.png' %}" alt="Belrise Industries">
+  </div>
+  <div class="sidebar-visual" aria-hidden="true">
+    <img src="{% static 'img/Nav.jpg' %}" alt="">
+    <div class="sidebar-visual-label">SMART FLOW</div>
   </div>
   {% if workspace_sidebar_title %}
     <div class="workspace-label">{{ workspace_sidebar_title }}</div>
