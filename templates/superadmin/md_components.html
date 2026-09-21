@@ -12,6 +12,9 @@
     {% for pr in processes %}<option value="{{ pr.code }}" {% if request.GET.process == pr.code %}selected{% endif %}>{{ pr.name }}</option>{% endfor %}
   </select>
   <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+  {% if can_edit_master %}
+  <a class="btn btn-primary btn-sm" href="{% url 'portal:md_component_create' %}">{% icon "plus" 14 %} Add Sub-Part</a>
+  {% endif %}
 </form>
 {% endblock %}
 {% block thead %}
@@ -21,15 +24,18 @@
 {% block tbody %}
 {% for c in page_obj %}
 <tr>
-  <td>{% if c.image %}<img class="thumb" src="{{ c.image.url }}" alt="{{ c.part_number }}">{% else %}<div class="thumb"></div>{% endif %}</td>
-  <td class="mono t-strong">{{ c.part_number }}</td>
-  <td>{{ c.name }}</td>
+  <td><a href="{% url 'portal:md_component_detail' c.pk %}">{% if c.image %}<img class="thumb" src="{{ c.image.url }}" alt="{{ c.part_number }}">{% else %}<div class="thumb"></div>{% endif %}</a></td>
+  <td class="mono t-strong"><a href="{% url 'portal:md_component_detail' c.pk %}">{{ c.part_number }}</a></td>
+  <td><a href="{% url 'portal:md_component_detail' c.pk %}">{{ c.name }}</a></td>
   <td>{{ c.product.name }}</td>
   <td class="num">{{ c.quantity_per_assembly }}</td>
   <td class="t-xs">{{ c.dimensions|dash }}</td>
   <td>{{ c.primary_process.name|default:"&ndash;" }}</td>
   <td>{{ c.primary_operation.name|default:"&ndash;" }}</td>
   <td>{% badge c.status_label %}</td>
+  {% if can_edit_master %}
+  <td><a class="btn btn-sm" href="{% url 'portal:md_component_edit' c.pk %}">{% icon "edit" 13 %}</a></td>
+  {% endif %}
 </tr>
 {% empty %}
 <tr><td colspan="9"><div class="empty">No components found.</div></td></tr>

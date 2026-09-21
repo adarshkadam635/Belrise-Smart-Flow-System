@@ -10,8 +10,7 @@
   <div class="row">
     <a class="btn btn-sm" href="{% url 'portal:md_bom' %}?product={{ product.product_code }}">{% icon "list-tree" 14 %} BOM</a>
     <a class="btn btn-sm" href="{% url 'portal:md_routing' %}?product={{ product.product_code }}">{% icon "route" 14 %} Routing</a>
-    <a class="btn btn-sm" href="{% url 'portal:md_product_document_add' product.product_code %}">{% icon "upload" 14 %} Upload Document</a>
-    <a class="btn btn-primary btn-sm" href="{% url 'portal:md_product_edit' product.product_code %}">{% icon "edit" 14 %} Edit</a>
+    {% if can_edit_master %}<a class="btn btn-primary btn-sm" href="{% url 'portal:md_product_edit' product.product_code %}">{% icon "edit" 14 %} Edit</a>{% endif %}
   </div>
 </div>
 
@@ -44,8 +43,15 @@
 </div>
 
 <div class="card mb-14">
-  <div class="card-head">{% icon "puzzle" 16 %}<h3>Sub Parts</h3>
-    <a class="btn btn-primary btn-sm" style="margin-left:auto" href="{% url 'portal:md_sub_part_add' product.product_code %}">{% icon "plus" 14 %} Add Sub Part</a></div>
+  <div class="card-head">
+    {% icon "puzzle" 16 %}<h3>Components / Sub Parts</h3>
+    {% if can_edit_master %}
+    <a class="btn btn-primary btn-sm" style="margin-left:auto"
+       href="{% url 'portal:md_component_create' %}?product={{ product.product_code }}">
+      {% icon "plus" 14 %} Add Sub-Part
+    </a>
+    {% endif %}
+  </div>
   <div class="table-wrap">
     <table class="data">
       <thead><tr><th></th><th>Part Number</th><th>Name</th><th class="num">Qty/Assy</th><th>Dimensions</th>
@@ -53,12 +59,12 @@
       <tbody>{% for c in product.components.all %}
         <tr>
           <td>{% if c.image %}<img class="thumb" src="{{ c.image.url }}" alt="">{% else %}<div class="thumb"></div>{% endif %}</td>
-          <td class="mono t-strong">{{ c.part_number }}</td><td>{{ c.name }}</td>
+          <td class="mono t-strong"><a href="{% url 'portal:md_component_detail' c.pk %}">{{ c.part_number }}</a></td><td><a href="{% url 'portal:md_component_detail' c.pk %}">{{ c.name }}</a></td>
           <td class="num">{{ c.quantity_per_assembly }}</td><td class="t-xs">{{ c.dimensions|dash }}</td>
           <td class="t-xs">{{ c.material|dash }}</td>
           <td>{{ c.primary_process.name|default:"&ndash;" }}</td><td>{{ c.primary_operation.name|default:"&ndash;" }}</td>
           <td>{% badge c.status_label %}</td>
-          <td><a class="btn btn-sm" href="{% url 'portal:md_sub_part_detail' product.product_code c.pk %}">View</a></td>
+          {% if can_edit_master %}<td><a class="btn btn-sm" href="{% url 'portal:md_component_edit' c.pk %}">{% icon "edit" 13 %}</a></td>{% endif %}
         </tr>
       {% empty %}<tr><td colspan="10"><div class="empty">No components defined.</div></td></tr>{% endfor %}</tbody>
     </table>
@@ -70,14 +76,32 @@
     <div class="card-head">{% icon "file-text" 16 %}<h3>Product Documents</h3></div>
     <div class="table-wrap">
       <table class="data">
-        <thead><tr><th>Document ID</th><th>Title</th><th>Type</th><th>Rev</th><th>Status</th></tr></thead>
+        <thead><tr><th>Document ID</th><th>Title</th><th>Type</th><th>Rev</th><th>Status</th>{% if can_edit_master %}<th></th>{% endif %}</tr></thead>
         <tbody>{% for d in documents %}
           <tr><td class="mono"><a href="{% url 'portal:doc_detail' d.document_id %}">{{ d.document_id }}</a></td>
             <td>{{ d.title }}</td><td>{{ d.get_document_type_display }}</td><td>{{ d.revision }}</td>
-            <td>{% badge d.approval_status %}</td></tr>
-        {% empty %}<tr><td colspan="5"><div class="empty">No documents linked.</div></td></tr>{% endfor %}</tbody>
+            <td>{% badge d.approval_status %}</td>
+            {% if can_edit_master %}<td><form method="post" action="{% url 'portal:md_product_document' product.product_code %}" onsubmit="return confirm('Remove this document?')">{% csrf_token %}
+              <input type="hidden" name="action" value="remove"><input type="hidden" name="document" value="{{ d.pk }}">
+              <button class="btn btn-sm" type="submit">Remove</button></form></td>{% endif %}</tr>
+        {% empty %}<tr><td colspan="6"><div class="empty">No documents linked.</div></td></tr>{% endfor %}</tbody>
       </table>
     </div>
+    {% if can_edit_master %}
+    <form method="post" enctype="multipart/form-data" class="card-body"
+          action="{% url 'portal:md_product_document' product.product_code %}">
+      {% csrf_token %}
+      <div class="grid grid-2">
+        <div class="field"><label for="document_type">Document Type *</label>
+          <select id="document_type" name="document_type" required>
+            {% for v, l in doc_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="revision">Revision</label><input type="text" id="revision" name="revision" value="01"></div>
+      </div>
+      <div class="field"><label for="title">Title</label><input type="text" id="title" name="title" placeholder="Optional"></div>
+      <div class="field"><label for="file">File *</label><input type="file" id="file" name="file" required></div>
+      <button class="btn btn-primary btn-sm" type="submit">{% icon "upload" 14 %} Add Document</button>
+    </form>
+    {% endif %}
   </div>
   <div class="card">
     <div class="card-head">{% icon "factory" 16 %}<h3>Recent Production Orders</h3></div>

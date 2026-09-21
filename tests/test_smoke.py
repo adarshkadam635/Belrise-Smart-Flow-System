@@ -15,6 +15,7 @@ SEED_PASSWORD = "Belrise@2026"
 SUPER_ADMIN_ROUTES = [
     "sa_dashboard", "md_products", "md_components", "md_raw_materials", "md_machines",
     "md_processes", "md_operations", "md_bom", "md_routing", "md_customers", "md_suppliers",
+    "md_product_create",
     "prod_orders", "prod_create", "prod_enter_id", "prod_active", "prod_queue", "prod_history",
     "q_inspections", "q_defects", "q_ncr", "q_ncr_create", "q_rework", "q_rejection", "q_capa",
     "inv_index", "sa_pdi", "doc_control", "doc_upload", "maint_index", "hr_users",
