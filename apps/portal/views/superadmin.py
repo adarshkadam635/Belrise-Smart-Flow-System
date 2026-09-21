@@ -173,6 +173,106 @@ def md_product_detail(request, code):
     })
 
 
+def _md_form(request, form, *, title, back, module, on_save=None, success=None):
+    """Validate + save a master-data form, audit it, then go to ``success(obj)`` or ``back``."""
+    if request.method == "POST" and form.is_valid():
+        is_new = form.instance.pk is None
+        obj = form.save(commit=False)
+        if hasattr(obj, "created_by_id") and is_new:
+            obj.created_by = request.user
+        if hasattr(obj, "updated_by_id"):
+            obj.updated_by = request.user
+        if on_save:
+            on_save(obj)
+        obj.save()
+        from apps.audit.services import record_audit
+
+        record_audit(action=AuditAction.CREATE if is_new else AuditAction.UPDATE,
+                     module=module, obj=obj, user=request.user, request=request)
+        messages.success(request, f"{title} saved.")
+        return redirect(success(obj) if success else back)
+    return render(request, "superadmin/md_form.html", {
+        "form": form, "back": back, "page_title": title,
+        "crumbs": crumbs(("Master Data", url("md_products")), (title, None)),
+    })
+
+
+@admin_required
+def md_product_form(request, code=None):
+    from apps.portal.forms import ProductForm
+
+    product = get_object_or_404(Product, product_code=code) if code else None
+    form = ProductForm(request.POST or None, request.FILES or None, instance=product)
+    return _md_form(request, form, module="Master Data",
+                    back=url("md_product_detail", code) if code else url("md_products"),
+                    success=lambda p: url("md_product_detail", p.product_code),
+                    title=f"Edit {product.product_code}" if product else "Add Product")
+
+
+def _sub_part(code, pk):
+    return get_object_or_404(ProductComponent.objects.select_related("product"),
+                             pk=pk, product__product_code=code)
+
+
+@admin_required
+def md_sub_part_detail(request, code, pk):
+    part = _sub_part(code, pk)
+    return render(request, "superadmin/md_sub_part_detail.html", {
+        "part": part, "product": part.product,
+        "checksheet": part.quality_parameters.filter(is_checksheet=True)
+            .select_related("operation").order_by("sequence", "id"),
+        "documents": part.documents.order_by("document_type", "document_id"),
+        "page_title": part.name,
+        "crumbs": crumbs(("Master Data", url("md_products")),
+                         (part.product.product_code, url("md_product_detail", code)),
+                         (part.part_number, None)),
+    })
+
+
+@admin_required
+def md_sub_part_form(request, code, pk=None):
+    from apps.portal.forms import SubPartForm
+
+    product = get_object_or_404(Product, product_code=code)
+    part = _sub_part(code, pk) if pk else None
+    form = SubPartForm(request.POST or None, request.FILES or None, instance=part, product=product)
+    return _md_form(request, form, back=url("md_product_detail", code), module="Master Data",
+                    title=f"Edit {part.part_number}" if part else f"Add Sub Part to {code}")
+
+
+@admin_required
+def md_checksheet_add(request, code, pk):
+    from apps.portal.forms import ChecksheetForm
+
+    part = _sub_part(code, pk)
+
+    def attach(obj):
+        obj.component, obj.product, obj.is_checksheet = part, part.product, True
+        obj.process = part.primary_process
+
+    return _md_form(request, ChecksheetForm(request.POST or None), on_save=attach,
+                    back=url("md_sub_part_detail", code, pk), module="Master Data",
+                    title=f"Add Checksheet Row to {part.part_number}")
+
+
+@admin_required
+def md_document_add(request, code, pk=None):
+    from apps.core.utils import next_sequence
+    from apps.portal.forms import DocumentForm
+
+    product = get_object_or_404(Product, product_code=code)
+    part = _sub_part(code, pk) if pk else None
+
+    def attach(obj):
+        obj.product, obj.component = product, part
+        obj.document_id = next_sequence(Document, "document_id", "DOC")
+
+    back = url("md_sub_part_detail", code, pk) if part else url("md_product_detail", code)
+    return _md_form(request, DocumentForm(request.POST or None, request.FILES or None),
+                    on_save=attach, back=back, module="Document Control",
+                    title=f"Upload Document to {part.part_number if part else code}")
+
+
 @admin_required
 def md_components(request):
     qs = ProductComponent.objects.select_related("product", "primary_process", "primary_operation")

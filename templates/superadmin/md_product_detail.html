@@ -10,7 +10,8 @@
   <div class="row">
     <a class="btn btn-sm" href="{% url 'portal:md_bom' %}?product={{ product.product_code }}">{% icon "list-tree" 14 %} BOM</a>
     <a class="btn btn-sm" href="{% url 'portal:md_routing' %}?product={{ product.product_code }}">{% icon "route" 14 %} Routing</a>
-    <a class="btn btn-primary btn-sm" href="/django-admin/master_data/product/{{ product.pk }}/change/">{% icon "edit" 14 %} Edit</a>
+    <a class="btn btn-sm" href="{% url 'portal:md_product_document_add' product.product_code %}">{% icon "upload" 14 %} Upload Document</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'portal:md_product_edit' product.product_code %}">{% icon "edit" 14 %} Edit</a>
   </div>
 </div>
 
@@ -43,11 +44,12 @@
 </div>
 
 <div class="card mb-14">
-  <div class="card-head">{% icon "puzzle" 16 %}<h3>Components / Sub Parts</h3></div>
+  <div class="card-head">{% icon "puzzle" 16 %}<h3>Sub Parts</h3>
+    <a class="btn btn-primary btn-sm" style="margin-left:auto" href="{% url 'portal:md_sub_part_add' product.product_code %}">{% icon "plus" 14 %} Add Sub Part</a></div>
   <div class="table-wrap">
     <table class="data">
       <thead><tr><th></th><th>Part Number</th><th>Name</th><th class="num">Qty/Assy</th><th>Dimensions</th>
-        <th>Material</th><th>Assigned Process</th><th>Assigned Operation</th><th>Status</th></tr></thead>
+        <th>Material</th><th>Assigned Process</th><th>Assigned Operation</th><th>Status</th><th></th></tr></thead>
       <tbody>{% for c in product.components.all %}
         <tr>
           <td>{% if c.image %}<img class="thumb" src="{{ c.image.url }}" alt="">{% else %}<div class="thumb"></div>{% endif %}</td>
@@ -56,8 +58,9 @@
           <td class="t-xs">{{ c.material|dash }}</td>
           <td>{{ c.primary_process.name|default:"&ndash;" }}</td><td>{{ c.primary_operation.name|default:"&ndash;" }}</td>
           <td>{% badge c.status_label %}</td>
+          <td><a class="btn btn-sm" href="{% url 'portal:md_sub_part_detail' product.product_code c.pk %}">View</a></td>
         </tr>
-      {% empty %}<tr><td colspan="9"><div class="empty">No components defined.</div></td></tr>{% endfor %}</tbody>
+      {% empty %}<tr><td colspan="10"><div class="empty">No components defined.</div></td></tr>{% endfor %}</tbody>
     </table>
   </div>
 </div>
