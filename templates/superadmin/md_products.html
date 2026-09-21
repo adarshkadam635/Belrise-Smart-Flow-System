@@ -1,7 +1,7 @@
 {% extends "list_base.html" %}{% load icons budve %}
 {% block actions %}
   <a class="btn btn-sm" href="?export=xlsx{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">{% icon "download" 14 %} Export</a>
-  <a class="btn btn-primary btn-sm" href="/django-admin/master_data/product/add/">{% icon "plus" 14 %} Add Product</a>
+  {% if can_edit_master %}<a class="btn btn-primary btn-sm" href="{% url 'portal:md_product_create' %}">{% icon "plus" 14 %} Add Product</a>{% endif %}
 {% endblock %}
 {% block filters %}
 <form class="filters" method="get" style="padding:13px 16px 0">
@@ -32,7 +32,8 @@
   <td>{{ p.customer.name|default:"&ndash;" }}</td>
   <td class="mono">{{ p.drawing_number|dash }}</td>
   <td>{% badge p.status_label %}</td>
-  <td><a class="btn btn-sm" href="{% url 'portal:md_product_detail' p.product_code %}">View</a></td>
+  <td><a class="btn btn-sm" href="{% url 'portal:md_product_detail' p.product_code %}">View</a>
+    {% if can_edit_master %}<a class="btn btn-sm" href="{% url 'portal:md_product_edit' p.product_code %}">Edit</a>{% endif %}</td>
 </tr>
 {% empty %}
 <tr><td colspan="8"><div class="empty"><div class="big">No products found</div>Adjust your filters or add a product.</div></td></tr>

@@ -23,25 +23,57 @@ server-side, and every critical change is written to an immutable audit trail.
 
 ---
 
-## Quick start, Windows local development
+## How to run locally
 
-Use this path when Docker/PostgreSQL is not running. The repository includes
-`db.sqlite3`, and the local `.env` is configured to use it.
+Use this flow when Docker/PostgreSQL is not running. The repository includes a
+SQLite database file (`db.sqlite3`), and the local configuration is already set up
+for it.
+
+### 1) Open a terminal in the project root
 
 ```powershell
-.[0mvenv\Scripts\Activate.ps1  # only if you created a virtual environment
+cd C:\path\to\budve-smartflow
+```
+
+### 2) Create and activate a virtual environment (optional but recommended)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+### 3) Install dependencies
+
+```powershell
+python -m pip install --upgrade pip
 python -m pip install -r requirements-dev.txt
+```
+
+### 4) Run the app
+
+```powershell
 python manage.py check
 python manage.py migrate
 python manage.py seed_demo
 python manage.py runserver 0.0.0.0:8000
 ```
 
-Open <http://127.0.0.1:8000/>. Use `/login/` for admin and `/operator/login/`
-for shop-floor operators. The seeded password is `Belrise@2026`.
+Then open:
 
-To create a clean local database, stop the server, remove `db.sqlite3`, then run
-the `migrate` and `seed_demo` commands again.
+- <http://127.0.0.1:8000/>
+- Login page: <http://127.0.0.1:8000/login/>
+- Operator login: <http://127.0.0.1:8000/operator/login/>
+
+The seeded password for demo accounts is `Belrise@2026`.
+
+### Reset the local database
+
+If you want a clean local database, stop the server, delete `db.sqlite3`, then run:
+
+```powershell
+python manage.py migrate
+python manage.py seed_demo
+```
 
 ## Quick start (Docker)
 

@@ -1,0 +1,109 @@
+﻿{% extends "base.html" %}{% load icons %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">{{ page_title }}</div></div>
+
+<div class="card" style="max-width:900px">
+  <div class="card-head">{% icon "puzzle" 16 %}<h3>Sub-Part Details</h3></div>
+  <div class="card-body">
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <div class="grid grid-2">
+        <div class="field"><label for="product">Parent Product *</label>
+          <select id="product" name="product" required>
+            <option value="">-- Select Product --</option>
+            {% for p in products %}
+              <option value="{{ p.pk }}"
+                {% if instance.product_id == p.pk or form.product == p.pk|stringformat:"s" or preselect_product == p.product_code %}selected{% endif %}>
+                {{ p.product_code }} &ndash; {{ p.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field"><label for="part_number">Part Number *</label>
+          <input type="text" id="part_number" name="part_number" required maxlength="40"
+                 value="{{ instance.part_number|default:form.part_number|default:'' }}"
+                 {% if instance %}readonly{% endif %} autocapitalize="characters">
+        </div>
+
+        <div class="field"><label for="name">Component Name *</label>
+          <input type="text" id="name" name="name" required maxlength="150"
+                 value="{{ instance.name|default:form.name|default:'' }}">
+        </div>
+
+        <div class="field"><label for="quantity_per_assembly">Qty per Assembly</label>
+          <input type="number" min="1" id="quantity_per_assembly" name="quantity_per_assembly"
+                 value="{{ instance.quantity_per_assembly|default:form.quantity_per_assembly|default:1 }}">
+        </div>
+
+        <div class="field"><label for="sequence">Sequence</label>
+          <input type="number" min="1" id="sequence" name="sequence"
+                 value="{{ instance.sequence|default:form.sequence|default:1 }}">
+        </div>
+
+        <div class="field"><label for="primary_process">Primary Process</label>
+          <select id="primary_process" name="primary_process">
+            <option value="">&ndash;</option>
+            {% for pr in processes %}
+              <option value="{{ pr.pk }}"
+                {% if instance.primary_process_id == pr.pk or form.primary_process == pr.pk|stringformat:"s" %}selected{% endif %}>
+                {{ pr.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field"><label for="primary_operation">Primary Operation</label>
+          <select id="primary_operation" name="primary_operation">
+            <option value="">&ndash;</option>
+            {% for op in operations %}
+              <option value="{{ op.pk }}"
+                {% if instance.primary_operation_id == op.pk or form.primary_operation == op.pk|stringformat:"s" %}selected{% endif %}>
+                {{ op.code }} &ndash; {{ op.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field"><label for="dimensions">Dimensions</label>
+          <input type="text" id="dimensions" name="dimensions" maxlength="200"
+                 value="{{ instance.dimensions|default:form.dimensions|default:'' }}">
+        </div>
+
+        <div class="field"><label for="material">Material</label>
+          <input type="text" id="material" name="material" maxlength="120"
+                 value="{{ instance.material|default:form.material|default:'' }}">
+        </div>
+      </div>
+
+      <div class="field"><label for="image">Component Image</label>
+        {% if instance.image %}
+          <div style="margin-bottom:8px">
+            <img src="{{ instance.image.url }}" alt="{{ instance.name }}"
+                 style="max-height:120px;border-radius:6px;border:1px solid var(--border)">
+            <div class="t-xs t-muted" style="margin-top:4px">Upload a new file to replace the current image.</div>
+          </div>
+        {% endif %}
+        <input type="file" id="image" name="image" accept="image/*">
+      </div>
+
+      {% if instance %}
+      <div class="field"><label class="row" style="font-weight:500;color:var(--ink-soft)">
+        <input type="checkbox" name="is_active" style="width:auto;height:auto" {% if instance.is_active %}checked{% endif %}> Active</label>
+      </div>
+      {% endif %}
+
+      <div class="row end">
+        <a class="btn" href="{% if instance %}{% url 'portal:md_component_detail' instance.pk %}{% else %}{% url 'portal:md_components' %}{% endif %}">Cancel</a>
+        <button class="btn btn-primary" type="submit">
+          {% if instance %}Save Changes{% else %}Create Sub-Part{% endif %}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

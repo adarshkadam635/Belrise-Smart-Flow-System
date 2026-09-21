@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -125,6 +126,11 @@ def _master_context(active: str, title: str, extra: dict) -> dict:
     return ctx
 
 
+def _can_edit_master(user) -> bool:
+    from apps.core.permissions import has_role
+    return is_super_admin(user) or has_role(user, RoleCode.MASTER_DATA_ADMIN)
+
+
 @admin_required
 def md_products(request):
     qs = Product.objects.select_related("customer").order_by("product_code")
@@ -149,6 +155,7 @@ def md_products(request):
             "categories": Product.objects.exclude(category="")
                 .values_list("category", flat=True).distinct().order_by("category"),
             "customers": Customer.objects.active(),
+            "can_edit_master": _can_edit_master(request.user),
         },
     ))
 
@@ -165,12 +172,320 @@ def md_product_detail(request, code):
         "product": product,
         "bom": product.active_bom,
         "routing": product.active_routing,
-        "documents": product.documents.order_by("document_type", "document_id"),
+        "documents": product.documents.filter(is_active=True).order_by("document_type", "document_id"),
         "orders": product.production_orders.order_by("-created_at")[:10],
         "page_title": product.name,
+        "can_edit_master": _can_edit_master(request.user),
+        "doc_types": [(t.value, t.label) for t in PRODUCT_DOC_TYPES],
         "crumbs": crumbs(("Master Data", url("md_products")),
                          ("Products", url("md_products")), (product.product_code, None)),
     })
+
+
+MASTER_WRITE_ROLES = (RoleCode.SUPER_ADMIN, RoleCode.MASTER_DATA_ADMIN)
+
+
+@role_required(*MASTER_WRITE_ROLES)
+def md_product_form(request, code=None):
+    """Create or edit a product (Super Admin and Master Data Admin only)."""
+    from apps.audit.services import record_audit
+    from apps.core.constants import UOM
+
+    instance = get_object_or_404(Product, product_code=code) if code else None
+    error = ""
+    data = request.POST if request.method == "POST" else None
+
+    if data is not None:
+        product_code = (data.get("product_code") or "").strip().upper()
+        name = (data.get("name") or "").strip()
+        try:
+            if not name:
+                raise ValidationError("Product name is required.")
+            if instance is None:
+                if not product_code:
+                    raise ValidationError("Product code is required.")
+                if Product.objects.filter(product_code__iexact=product_code).exists():
+                    raise ValidationError(f"Product code {product_code} already exists.")
+            try:
+                target = int(data.get("standard_target_qty") or 0)
+            except ValueError:
+                raise ValidationError("Standard target quantity must be a whole number.")
+            if target < 0:
+                raise ValidationError("Standard target quantity cannot be negative.")
+
+            product = instance or Product(product_code=product_code, created_by=request.user)
+            product.name = name
+            product.part_number = (data.get("part_number") or "").strip()
+            product.category = (data.get("category") or "").strip()
+            product.customer = Customer.objects.filter(pk=data.get("customer") or None).first()
+            product.drawing_number = (data.get("drawing_number") or "").strip()
+            product.revision_number = (data.get("revision_number") or "").strip()
+            product.revision_date = data.get("revision_date") or None
+            product.uom = data.get("uom") or UOM.NOS
+            product.description = data.get("description", "")
+            product.standard_target_qty = target
+            if instance:
+                product.is_active = data.get("is_active") == "on"
+            product.updated_by = request.user
+            if request.FILES.get("image"):
+                product.image = request.FILES["image"]
+            product.full_clean(exclude=["created_by", "updated_by"])
+            product.save()
+            record_audit(
+                user=request.user, request=request, obj=product, module="Master Data",
+                action=AuditAction.UPDATE if instance else AuditAction.CREATE,
+                new_value={"product_code": product.product_code, "name": product.name},
+                reason="Product updated" if instance else "Product created",
+            )
+            messages.success(request, f"Product {product.product_code} "
+                                      f"{'updated' if instance else 'created'}.")
+            return redirect("portal:md_product_detail", code=product.product_code)
+        except ValidationError as exc:
+            error = "; ".join(exc.messages)
+
+    title = f"Edit {instance.product_code}" if instance else "Add Product"
+    return render(request, "superadmin/md_product_form.html", {
+        "instance": instance, "error": error,
+        "form": defaultdict(str, data.items() if data else []),
+        "customers": Customer.objects.active(), "uoms": UOM.choices,
+        "page_title": title,
+        "crumbs": crumbs(("Master Data", url("md_products")),
+                         ("Products", url("md_products")), (title, None)),
+    })
+
+
+PRODUCT_DOC_TYPES = [
+    DocumentType.DRAWING, DocumentType.PFMEA, DocumentType.PFD,
+    DocumentType.PACKING_STANDARD, DocumentType.CONTROL_PLAN,
+]
+
+
+@role_required(*MASTER_WRITE_ROLES)
+def md_product_document(request, code):
+    """Master data admin attaches or removes a product's controlled documents."""
+    from apps.audit.services import record_audit
+    from apps.core.utils import next_sequence
+    from apps.documents.validators import validate_upload
+
+    product = get_object_or_404(Product, product_code=code)
+    back = redirect("portal:md_product_detail", code=product.product_code)
+    if request.method != "POST":
+        return back
+
+    if request.POST.get("action") == "remove":
+        document = get_object_or_404(Document, pk=request.POST.get("document"), product=product)
+        document.is_active = False
+        document.save(update_fields=["is_active"])
+        record_audit(action=AuditAction.UPDATE, module="Master Data", obj=document,
+                     user=request.user, request=request, reason="Document removed")
+        messages.success(request, f"{document.document_id} removed.")
+        return back
+
+    doc_type = request.POST.get("document_type")
+    upload = request.FILES.get("file")
+    if doc_type not in PRODUCT_DOC_TYPES or not upload:
+        messages.error(request, "Choose a document type and a file.")
+        return back
+    try:
+        validate_upload(upload)
+        label = DocumentType(doc_type).label
+        today = timezone.localdate()
+        document = Document.objects.create(
+            document_id=next_sequence(Document, "document_id", "DOC"),
+            title=(request.POST.get("title") or "").strip() or f"{product.name} - {label}",
+            document_type=doc_type,
+            revision=(request.POST.get("revision") or "01").strip(),
+            product=product, file=upload, created_by=request.user,
+            approval_status=ApprovalStatus.APPROVED, approved_by=request.user,
+            approved_at=timezone.now(), effective_date=today,
+        )
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+        return back
+    record_audit(action=AuditAction.CREATE, module="Master Data", obj=document,
+                 user=request.user, request=request, reason=f"{label} added to product")
+    messages.success(request, f"{label} added to {product.product_code}.")
+    return back
+
+
+COMPONENT_DOC_TYPES = [
+    DocumentType.DRAWING,
+    DocumentType.WORK_INSTRUCTION,
+    DocumentType.CONTROL_PLAN,
+    DocumentType.FORM,
+    DocumentType.SPECIFICATION,
+]
+
+
+@admin_required
+def md_component_detail(request, pk):
+    """Detail page for a single ProductComponent (sub-part)."""
+    component = get_object_or_404(
+        ProductComponent.objects.select_related(
+            "product", "primary_process", "primary_operation"
+        ).prefetch_related("component_operations__operation", "documents"),
+        pk=pk,
+    )
+    return render(request, "superadmin/md_component_detail.html", {
+        "component": component,
+        "documents": component.documents.filter(is_active=True).order_by("document_type", "document_id"),
+        "component_ops": component.component_operations.select_related(
+            "process", "operation", "machine"
+        ).order_by("sequence"),
+        "doc_types": [(t.value, t.label) for t in COMPONENT_DOC_TYPES],
+        "can_edit_master": _can_edit_master(request.user),
+        "page_title": component.name,
+        "crumbs": crumbs(
+            ("Master Data", url("md_products")),
+            ("Components", url("md_components")),
+            (component.part_number, None),
+        ),
+    })
+
+
+@role_required(*MASTER_WRITE_ROLES)
+def md_component_form(request, pk=None):
+    """Create or edit a ProductComponent (sub-part)."""
+    from apps.audit.services import record_audit
+
+    instance = get_object_or_404(ProductComponent, pk=pk) if pk else None
+    error = ""
+    data = request.POST if request.method == "POST" else None
+
+    if data is not None:
+        product_id = data.get("product") or None
+        part_number = (data.get("part_number") or "").strip()
+        name = (data.get("name") or "").strip()
+        try:
+            if not name:
+                raise ValidationError("Component name is required.")
+            if not part_number:
+                raise ValidationError("Part number is required.")
+            product = Product.objects.filter(pk=product_id).first() if product_id else None
+            if not product:
+                raise ValidationError("A parent product must be selected.")
+
+            # Duplicate check (only on create)
+            if instance is None and ProductComponent.objects.filter(
+                product=product, part_number__iexact=part_number
+            ).exists():
+                raise ValidationError(
+                    f"Part number {part_number} already exists under {product.product_code}."
+                )
+
+            try:
+                qty = int(data.get("quantity_per_assembly") or 1)
+                seq = int(data.get("sequence") or 1)
+            except ValueError:
+                raise ValidationError("Quantity and sequence must be whole numbers.")
+            if qty < 1:
+                raise ValidationError("Quantity per assembly must be at least 1.")
+
+            component = instance or ProductComponent(created_by=request.user)
+            component.product = product
+            component.part_number = part_number
+            component.name = name
+            component.quantity_per_assembly = qty
+            component.sequence = seq
+            component.dimensions = (data.get("dimensions") or "").strip()
+            component.material = (data.get("material") or "").strip()
+            component.primary_process = Process.objects.filter(
+                pk=data.get("primary_process") or None
+            ).first()
+            component.primary_operation = Operation.objects.filter(
+                pk=data.get("primary_operation") or None
+            ).first()
+            if instance:
+                component.is_active = data.get("is_active") == "on"
+            component.updated_by = request.user
+            if request.FILES.get("image"):
+                component.image = request.FILES["image"]
+            component.full_clean(exclude=["created_by", "updated_by"])
+            component.save()
+            record_audit(
+                user=request.user, request=request, obj=component, module="Master Data",
+                action=AuditAction.UPDATE if instance else AuditAction.CREATE,
+                new_value={"part_number": component.part_number, "name": component.name},
+                reason="Component updated" if instance else "Component created",
+            )
+            messages.success(
+                request,
+                f"Component {component.part_number} {'updated' if instance else 'created'}.",
+            )
+            return redirect("portal:md_component_detail", pk=component.pk)
+        except ValidationError as exc:
+            error = "; ".join(exc.messages)
+
+    title = f"Edit {instance.part_number}" if instance else "Add Component"
+    preselect_product = request.GET.get("product")  # pre-fill product from product detail page
+    return render(request, "superadmin/md_component_form.html", {
+        "instance": instance,
+        "error": error,
+        "form": defaultdict(str, data.items() if data else []),
+        "products": Product.objects.active().order_by("product_code"),
+        "processes": Process.objects.active(),
+        "operations": Operation.objects.select_related("process").order_by("process__sequence", "code"),
+        "preselect_product": preselect_product,
+        "page_title": title,
+        "crumbs": crumbs(
+            ("Master Data", url("md_products")),
+            ("Components", url("md_components")),
+            (title, None),
+        ),
+    })
+
+
+@role_required(*MASTER_WRITE_ROLES)
+def md_component_document(request, pk):
+    """Master data admin attaches or removes a component's controlled documents."""
+    from apps.audit.services import record_audit
+    from apps.core.utils import next_sequence
+    from apps.documents.validators import validate_upload
+
+    component = get_object_or_404(ProductComponent, pk=pk)
+    back = redirect("portal:md_component_detail", pk=component.pk)
+    if request.method != "POST":
+        return back
+
+    if request.POST.get("action") == "remove":
+        document = get_object_or_404(Document, pk=request.POST.get("document"), component=component)
+        document.is_active = False
+        document.save(update_fields=["is_active"])
+        record_audit(action=AuditAction.UPDATE, module="Master Data", obj=document,
+                     user=request.user, request=request, reason="Component document removed")
+        messages.success(request, f"{document.document_id} removed.")
+        return back
+
+    doc_type = request.POST.get("document_type")
+    upload = request.FILES.get("file")
+    if doc_type not in [t.value for t in COMPONENT_DOC_TYPES] or not upload:
+        messages.error(request, "Choose a document type and a file.")
+        return back
+    try:
+        validate_upload(upload)
+        label = DocumentType(doc_type).label
+        today = timezone.localdate()
+        document = Document.objects.create(
+            document_id=next_sequence(Document, "document_id", "DOC"),
+            title=(request.POST.get("title") or "").strip() or f"{component.name} – {label}",
+            document_type=doc_type,
+            revision=(request.POST.get("revision") or "01").strip(),
+            product=component.product,
+            component=component,
+            file=upload,
+            created_by=request.user,
+            approval_status=ApprovalStatus.APPROVED,
+            approved_by=request.user,
+            approved_at=timezone.now(),
+            effective_date=today,
+        )
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+        return back
+    record_audit(action=AuditAction.CREATE, module="Master Data", obj=document,
+                 user=request.user, request=request, reason=f"{label} added to component")
+    messages.success(request, f"{label} added to {component.part_number}.")
+    return back
 
 
 @admin_required
@@ -183,6 +498,7 @@ def md_components(request):
         "md_components", "Components", {
             "page_obj": page, "querystring": querystring,
             "products": Product.objects.active(), "processes": Process.objects.active(),
+            "can_edit_master": _can_edit_master(request.user),
         },
     ))
 

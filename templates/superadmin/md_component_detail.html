@@ -1,0 +1,128 @@
+﻿{% extends "base.html" %}{% load icons budve %}
+{% block title %}{{ component.name }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div>
+    <div class="page-title">{{ component.name }}</div>
+    <div class="page-sub">{{ component.part_number }} &middot; Under {{ component.product.product_code }} &ndash; {{ component.product.name }}</div>
+  </div>
+  <div class="row">
+    <a class="btn btn-sm" href="{% url 'portal:md_product_detail' component.product.product_code %}">{% icon "package" 14 %} Parent Product</a>
+    {% if can_edit_master %}
+    <a class="btn btn-primary btn-sm" href="{% url 'portal:md_component_edit' component.pk %}">{% icon "edit" 14 %} Edit</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-1-2 mb-14">
+  <div class="card">
+    <div class="card-body" style="text-align:center">
+      {% if component.image %}
+        <img class="thumb-lg" src="{{ component.image.url }}" alt="{{ component.name }}">
+      {% else %}
+        <div class="thumb-lg" style="margin:0 auto;display:grid;place-items:center;color:var(--muted-2)">No image</div>
+      {% endif %}
+      <div style="margin-top:12px;font-weight:700">{{ component.name }}</div>
+      <div class="t-xs t-muted mono">{{ component.part_number }}</div>
+      <div class="t-xs t-muted" style="margin-top:4px">{% badge component.status_label %}</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head">{% icon "info" 16 %}<h3>Sub-Part Details</h3></div>
+    <div class="card-body">
+      <dl class="kv">
+        <dt>Part Number</dt><dd class="mono">{{ component.part_number }}</dd>
+        <dt>Component Name</dt><dd>{{ component.name }}</dd>
+        <dt>Parent Product</dt><dd>{{ component.product.product_code }} &ndash; {{ component.product.name }}</dd>
+        <dt>Qty per Assembly</dt><dd>{{ component.quantity_per_assembly }}</dd>
+        <dt>Sequence</dt><dd>{{ component.sequence }}</dd>
+        <dt>Dimensions</dt><dd>{{ component.dimensions|dash }}</dd>
+        <dt>Material</dt><dd>{{ component.material|dash }}</dd>
+        <dt>Primary Process</dt><dd>{{ component.primary_process.name|default:"&ndash;" }}</dd>
+        <dt>Primary Operation</dt><dd>{{ component.primary_operation.name|default:"&ndash;" }}</dd>
+        <dt>Status</dt><dd>{% badge component.status_label %}</dd>
+        <dt>Created</dt><dd>{{ component.created_at|date:"d/m/Y" }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-14">
+  <div class="card-head">{% icon "file-text" 16 %}<h3>Documents &amp; Checksheets</h3></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Document ID</th><th>Title</th><th>Type</th><th>Rev</th><th>Status</th>{% if can_edit_master %}<th></th>{% endif %}</tr></thead>
+      <tbody>{% for d in documents %}
+        <tr>
+          <td class="mono"><a href="{% url 'portal:doc_detail' d.document_id %}">{{ d.document_id }}</a></td>
+          <td>{{ d.title }}</td>
+          <td>{{ d.get_document_type_display }}</td>
+          <td>{{ d.revision }}</td>
+          <td>{% badge d.approval_status %}</td>
+          {% if can_edit_master %}
+          <td>
+            <form method="post" action="{% url 'portal:md_component_document' component.pk %}"
+                  onsubmit="return confirm('Remove this document?')">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="remove">
+              <input type="hidden" name="document" value="{{ d.pk }}">
+              <button class="btn btn-sm" type="submit">Remove</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="6"><div class="empty">No documents linked yet.</div></td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  {% if can_edit_master %}
+  <form method="post" enctype="multipart/form-data" class="card-body"
+        action="{% url 'portal:md_component_document' component.pk %}">
+    {% csrf_token %}
+    <div class="grid grid-2">
+      <div class="field"><label for="document_type">Document Type *</label>
+        <select id="document_type" name="document_type" required>
+          {% for v, l in doc_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="doc_revision">Revision</label>
+        <input type="text" id="doc_revision" name="revision" value="01">
+      </div>
+    </div>
+    <div class="field"><label for="doc_title">Title</label>
+      <input type="text" id="doc_title" name="title" placeholder="Optional &mdash; auto-generated if left blank">
+    </div>
+    <div class="field"><label for="doc_file">File *</label>
+      <input type="file" id="doc_file" name="file" required>
+    </div>
+    <button class="btn btn-primary btn-sm" type="submit">{% icon "upload" 14 %} Add Document</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if component_ops %}
+<div class="card mb-14">
+  <div class="card-head">{% icon "settings" 16 %}<h3>Process Details</h3></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>#</th><th>Process</th><th>Operation</th><th>Machine</th><th>Fixture / Die</th><th>Expected Result</th></tr></thead>
+      <tbody>
+        {% for op in component_ops %}
+        <tr>
+          <td>{{ op.sequence }}</td>
+          <td>{{ op.process.name }}</td>
+          <td>{{ op.operation.name }}</td>
+          <td>{{ op.machine.machine_id|default:"&ndash;" }}</td>
+          <td>{{ op.fixture_die|dash }}</td>
+          <td>{{ op.expected_result|dash }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

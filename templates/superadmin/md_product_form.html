@@ -1,0 +1,61 @@
+{% extends "base.html" %}{% load icons %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">{{ page_title }}</div></div>
+
+<div class="card" style="max-width:880px">
+  <div class="card-head">{% icon "package" 16 %}<h3>Product Details</h3></div>
+  <div class="card-body">
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="grid grid-2">
+        <div class="field"><label for="product_code">Product Code *</label>
+          <input type="text" id="product_code" name="product_code" required maxlength="30"
+                 value="{{ instance.product_code|default:form.product_code|default:'' }}"
+                 {% if instance %}readonly{% endif %} autocapitalize="characters"></div>
+        <div class="field"><label for="name">Product Name *</label>
+          <input type="text" id="name" name="name" required maxlength="150"
+                 value="{{ instance.name|default:form.name|default:'' }}"></div>
+        <div class="field"><label for="part_number">Part Number</label>
+          <input type="text" id="part_number" name="part_number" maxlength="40"
+                 value="{{ instance.part_number|default:form.part_number|default:'' }}"></div>
+        <div class="field"><label for="category">Category</label>
+          <input type="text" id="category" name="category" maxlength="80"
+                 value="{{ instance.category|default:form.category|default:'' }}"></div>
+        <div class="field"><label for="customer">Customer</label>
+          <select id="customer" name="customer"><option value="">&ndash;</option>
+            {% for c in customers %}<option value="{{ c.pk }}" {% if instance.customer_id == c.pk or form.customer == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="drawing_number">Drawing No.</label>
+          <input type="text" id="drawing_number" name="drawing_number" maxlength="40"
+                 value="{{ instance.drawing_number|default:form.drawing_number|default:'' }}"></div>
+        <div class="field"><label for="revision_number">Revision</label>
+          <input type="text" id="revision_number" name="revision_number" maxlength="10"
+                 value="{{ instance.revision_number|default:form.revision_number|default:'' }}"></div>
+        <div class="field"><label for="revision_date">Revision Date</label>
+          <input type="date" id="revision_date" name="revision_date"
+                 value="{% if instance.revision_date %}{{ instance.revision_date|date:'Y-m-d' }}{% else %}{{ form.revision_date|default:'' }}{% endif %}"></div>
+        <div class="field"><label for="uom">Unit of Measure</label>
+          <select id="uom" name="uom">
+            {% for v, l in uoms %}<option value="{{ v }}" {% if instance.uom == v or form.uom == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="standard_target_qty">Standard Target Qty</label>
+          <input type="number" min="0" id="standard_target_qty" name="standard_target_qty"
+                 value="{{ instance.standard_target_qty|default:form.standard_target_qty|default:0 }}"></div>
+      </div>
+      <div class="field"><label for="description">Description</label>
+        <textarea id="description" name="description" rows="3">{{ instance.description|default:form.description|default:'' }}</textarea></div>
+      <div class="field"><label for="image">Product Image</label>
+        <input type="file" id="image" name="image" accept="image/*"></div>
+      {% if instance %}
+      <div class="field"><label class="row" style="font-weight:500;color:var(--ink-soft)">
+        <input type="checkbox" name="is_active" style="width:auto;height:auto" {% if instance.is_active %}checked{% endif %}> Active</label></div>
+      {% endif %}
+      <div class="row end"><a class="btn" href="{% url 'portal:md_products' %}">Cancel</a>
+        <button class="btn btn-primary" type="submit">{% if instance %}Save Changes{% else %}Create Product{% endif %}</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
