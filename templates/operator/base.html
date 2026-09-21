@@ -31,7 +31,7 @@
       <div class="op-chip">{% icon "clock" 15 %}{{ op_profile.shift.name|default:"—" }}
         {% if op_profile.shift %}<span class="t-muted">{{ op_profile.shift.window }}</span>{% endif %}</div>
       <div class="spacer"></div>
-      <a class="btn btn-sm" href="{% url 'portal:logout' %}">{% icon "log-out" 13 %} Logout</a>
+      <a class="btn btn-sm" href="{% url 'portal:op_logout' %}">{% icon "log-out" 13 %} Logout</a>
     </header>
 
     <div class="op-content">

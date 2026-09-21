@@ -101,6 +101,55 @@ class PortalAccessTests(TestCase):
         user.save()
         self.assertFalse(self.client.login(username=user.employee_id, password=PASSWORD))
 
+    def test_admin_and_operator_sessions_operate_independently(self):
+        """Admin and operator can be signed in simultaneously with separate session cookies."""
+        super_admin = self.world["users"]["super"]
+        operator = self.world["users"]["operator"]
+
+        # 1. Log in operator via operator login
+        r_op_login = self.client.post(reverse("portal:op_login"), {
+            "employee_id": operator.employee_id,
+            "password": PASSWORD,
+        })
+        self.assertEqual(r_op_login.status_code, 302)
+        self.assertIn("op_sessionid", self.client.cookies)
+        op_cookie_val = self.client.cookies["op_sessionid"].value
+
+        # 2. Log in super admin via admin login
+        r_admin_login = self.client.post(reverse("portal:login"), {
+            "employee_id": super_admin.employee_id,
+            "password": PASSWORD,
+        })
+        self.assertEqual(r_admin_login.status_code, 302)
+        self.assertIn("sessionid", self.client.cookies)
+        admin_cookie_val = self.client.cookies["sessionid"].value
+
+        # Both cookies exist simultaneously
+        self.assertTrue(op_cookie_val)
+        self.assertTrue(admin_cookie_val)
+        self.assertNotEqual(op_cookie_val, admin_cookie_val)
+
+        # 3. Access admin portal -> recognized as Super Admin
+        r_admin = self.client.get(reverse("portal:sa_dashboard"))
+        self.assertEqual(r_admin.status_code, 200)
+
+        # 4. Access operator portal -> recognized as Operator
+        r_op = self.client.get(reverse("portal:op_dashboard"))
+        self.assertEqual(r_op.status_code, 200)
+
+        # 5. Operator logs out via op_logout
+        r_op_logout = self.client.get(reverse("portal:op_logout"))
+        self.assertEqual(r_op_logout.status_code, 302)
+
+        # Operator portal is now signed out
+        r_op_after = self.client.get(reverse("portal:op_dashboard"))
+        self.assertEqual(r_op_after.status_code, 302)
+        self.assertIn(reverse("portal:op_login"), r_op_after["Location"])
+
+        # Admin portal STILL works independently!
+        r_admin_still = self.client.get(reverse("portal:sa_dashboard"))
+        self.assertEqual(r_admin_still.status_code, 200)
+
 
 class ApiPermissionTests(TestCase):
     @classmethod

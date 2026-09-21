@@ -48,6 +48,19 @@
             </div>
             <button class="btn btn-primary btn-block btn-lg" type="submit">Login</button>
           </form>
+
+          <div class="row mt-14" style="justify-content:center">
+            <a class="t-xs" href="{% url 'portal:login' %}">Administrator or Sub-Admin? Use the Admin Login &rarr;</a>
+          </div>
+
+          {% if seed_operators %}
+          <div class="cred-hint">
+            <strong>Development seed operator</strong> &mdash; password <code>Belrise@2026</code>
+            <table>
+              {% for label, uid in seed_operators %}<tr><td>{{ label }}</td><td style="text-align:right"><code>{{ uid }}</code></td></tr>{% endfor %}
+            </table>
+          </div>
+          {% endif %}
         </div>
       </div>
       <div class="auth-aside">

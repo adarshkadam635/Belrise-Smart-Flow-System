@@ -67,7 +67,7 @@ def login_view(request):
 @csrf_protect
 def operator_login(request):
     """The dedicated shop-floor Operator Login screen."""
-    if request.user.is_authenticated and is_operator(request.user):
+    if request.user.is_authenticated and (is_operator(request.user) or is_super_admin(request.user)):
         return redirect("portal:op_dashboard")
 
     error = ""
@@ -80,15 +80,25 @@ def operator_login(request):
             error = "Invalid User ID or password."
         elif not user.is_active:
             error = "This account has been disabled. Contact your supervisor."
+        elif not (is_operator(user) or is_super_admin(user)):
+            error = "This login screen is for shop-floor operators. Please use the Admin Portal login."
         else:
             login(request, user)
-            if is_operator(user) or is_super_admin(user):
-                return redirect("portal:op_dashboard")
-            return redirect(_landing_url(user))
+            return redirect("portal:op_dashboard")
 
     return render(request, "auth/operator_login.html", {
-        "error": error, "employee_id": employee_id,
+        "error": error,
+        "employee_id": employee_id,
+        "seed_operators": _seed_operator_hint(),
     })
+
+
+@never_cache
+def operator_logout(request):
+    """The dedicated shop-floor Operator Logout (clears operator session)."""
+    logout(request)
+    messages.info(request, "You have been signed out.")
+    return redirect("portal:op_login")
 
 
 def logout_view(request):
@@ -98,14 +108,27 @@ def logout_view(request):
     return redirect("portal:op_login" if was_operator else "portal:login")
 
 
-@login_required
+@never_cache
 def home(request):
-    return redirect(_landing_url(request.user))
+    """Landing router: directs authenticated sessions to their respective portal."""
+    if request.user.is_authenticated:
+        return redirect(_landing_url(request.user))
+    # If not authenticated on the admin session, check if an operator session is active
+    from django.conf import settings
+    op_name = getattr(settings, "OPERATOR_SESSION_COOKIE_NAME", "op_sessionid")
+    if op_name in request.COOKIES:
+        from importlib import import_module
+        from django.contrib.auth import SESSION_KEY
+        engine = import_module(settings.SESSION_ENGINE)
+        op_session = engine.SessionStore(request.COOKIES.get(op_name))
+        if SESSION_KEY in op_session:
+            return redirect("portal:op_dashboard")
+    return redirect("portal:login")
 
 
 def _seed_hint():
     """
-    Development seed credentials shown on the login card.
+    Development seed credentials shown on the admin login card.
 
     Only rendered when DEBUG is on - production deployments must rotate these.
     """
@@ -121,5 +144,15 @@ def _seed_hint():
         ("Welding Sub Admin", "WS-001"),
         ("Painting Sub Admin", "PT-001"),
         ("PDI Sub Admin", "PD-001"),
-        ("Operator", "OP-BND-001"),
+    ]
+
+
+def _seed_operator_hint():
+    """Seed credentials shown on the operator login card."""
+    from django.conf import settings
+
+    if not settings.DEBUG:
+        return []
+    return [
+        ("Bending Operator", "OP-BND-001"),
     ]

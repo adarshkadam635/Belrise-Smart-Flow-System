@@ -13,6 +13,7 @@ urlpatterns = [
     path("login/", auth_views.login_view, name="login"),
     path("logout/", auth_views.logout_view, name="logout"),
     path("operator/login/", auth_views.operator_login, name="op_login"),
+    path("operator/logout/", auth_views.operator_logout, name="op_logout"),
 
     # ---- cross-portal ------------------------------------------------
     path("search/", common.global_search, name="global_search"),
