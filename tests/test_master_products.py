@@ -80,8 +80,35 @@ class ProductDocumentTests(TestCase):
         doc.refresh_from_db()
         self.assertFalse(doc.is_active)
 
+    def test_master_admin_adds_multiple_documents_sequentially(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from apps.documents.models import Document
+
+        self.client.login(username="MD-001", password=PW)
+        product = Product.objects.first()
+        url = reverse("portal:md_product_document", args=[product.product_code])
+
+        # Upload first document
+        r1 = self.client.post(url, {
+            "document_type": "PFMEA",
+            "file": SimpleUploadedFile("pfmea.pdf", b"%PDF-1.4 test 1", content_type="application/pdf"),
+        })
+        self.assertEqual(r1.status_code, 302)
+
+        # Upload second document (should not hit unique constraint)
+        r2 = self.client.post(url, {
+            "document_type": "CONTROL_PLAN",
+            "file": SimpleUploadedFile("cp.pdf", b"%PDF-1.4 test 2", content_type="application/pdf"),
+        })
+        self.assertEqual(r2.status_code, 302)
+
+        docs = Document.objects.filter(product=product).order_by("created_at")
+        doc_ids = [d.document_id for d in docs]
+        self.assertEqual(len(doc_ids), len(set(doc_ids)), "Document IDs must all be unique")
+
     def test_other_roles_denied(self):
         self.client.login(username="QA-001", password=PW)
         product = Product.objects.first()
         r = self.client.post(reverse("portal:md_product_document", args=[product.product_code]), {})
         self.assertEqual(r.status_code, 403)
+

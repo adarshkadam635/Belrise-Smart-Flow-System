@@ -126,6 +126,12 @@ def _master_context(active: str, title: str, extra: dict) -> dict:
     return ctx
 
 
+def _can_manage_documents(user) -> bool:
+    """Product documents are controlled by the Master Data Admin role only."""
+    from apps.core.permissions import has_role
+    return has_role(user, RoleCode.MASTER_DATA_ADMIN)
+
+
 def _can_edit_master(user) -> bool:
     from apps.core.permissions import has_role
     return is_super_admin(user) or has_role(user, RoleCode.MASTER_DATA_ADMIN)
@@ -177,6 +183,7 @@ def md_product_detail(request, code):
         "page_title": product.name,
         "can_edit_master": _can_edit_master(request.user),
         "doc_types": [(t.value, t.label) for t in PRODUCT_DOC_TYPES],
+        "can_manage_docs": _can_manage_documents(request.user),
         "crumbs": crumbs(("Master Data", url("md_products")),
                          ("Products", url("md_products")), (product.product_code, None)),
     })
@@ -260,7 +267,7 @@ PRODUCT_DOC_TYPES = [
 ]
 
 
-@role_required(*MASTER_WRITE_ROLES)
+@role_required(RoleCode.MASTER_DATA_ADMIN, allow_super_admin=False)
 def md_product_document(request, code):
     """Master data admin attaches or removes a product's controlled documents."""
     from apps.audit.services import record_audit
@@ -308,10 +315,10 @@ def md_product_document(request, code):
     return back
 
 
+# Drawing, PFMEA, PFD, Packing Standard and Control Plan are product-level only
+# (see PRODUCT_DOC_TYPES); sub-parts never carry them.
 COMPONENT_DOC_TYPES = [
-    DocumentType.DRAWING,
     DocumentType.WORK_INSTRUCTION,
-    DocumentType.CONTROL_PLAN,
     DocumentType.FORM,
     DocumentType.SPECIFICATION,
 ]
@@ -333,6 +340,7 @@ def md_component_detail(request, pk):
             "process", "operation", "machine"
         ).order_by("sequence"),
         "doc_types": [(t.value, t.label) for t in COMPONENT_DOC_TYPES],
+        "can_manage_docs": _can_manage_documents(request.user),
         "can_edit_master": _can_edit_master(request.user),
         "page_title": component.name,
         "crumbs": crumbs(
@@ -435,7 +443,7 @@ def md_component_form(request, pk=None):
     })
 
 
-@role_required(*MASTER_WRITE_ROLES)
+@role_required(RoleCode.MASTER_DATA_ADMIN, allow_super_admin=False)
 def md_component_document(request, pk):
     """Master data admin attaches or removes a component's controlled documents."""
     from apps.audit.services import record_audit

@@ -13,28 +13,35 @@ def next_sequence(model, field: str, prefix: str, width: int = 4, year: int | No
     """
     Generate the next human-readable document number, e.g. ``NCR-0012``.
 
-    The lookup is executed inside the caller's transaction and locks the latest
-    row so two concurrent submissions cannot claim the same number.
+    The lookup is executed inside the caller's transaction and locks existing
+    rows so concurrent submissions cannot claim the same number.
     """
     pattern = f"{prefix}-"
     if year is not None:
         pattern = f"{prefix}-{year}-"
     with transaction.atomic():
-        latest = (
+        existing_ids = (
             model.objects.select_for_update()
             .filter(**{f"{field}__startswith": pattern})
-            .order_by(f"-{field}")
-            .first()
+            .values_list(field, flat=True)
         )
-        if latest is None:
-            nxt = 1
-        else:
-            tail = getattr(latest, field).rsplit("-", 1)[-1]
-            try:
-                nxt = int(tail) + 1
-            except ValueError:
-                nxt = 1
-    return f"{pattern}{str(nxt).zfill(width)}"
+        pattern_len = len(pattern)
+        max_num = 0
+        for val in existing_ids:
+            if val and val.startswith(pattern):
+                tail = val[pattern_len:]
+                if tail.isdigit():
+                    num = int(tail)
+                    if num > max_num:
+                        max_num = num
+
+        nxt = max_num + 1
+        candidate = f"{pattern}{str(nxt).zfill(width)}"
+        while model.objects.filter(**{field: candidate}).exists():
+            nxt += 1
+            candidate = f"{pattern}{str(nxt).zfill(width)}"
+
+    return candidate
 
 
 def next_production_id(model, field: str = "production_id") -> str:
