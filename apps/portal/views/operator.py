@@ -21,6 +21,7 @@ from apps.core.permissions import is_operator, is_super_admin
 from apps.documents.services import operator_documents
 from apps.master_data.models import ComponentOperation, Process, ProductComponent
 from apps.production.models import ProductionOrder
+from apps.production.services import sync_order_components
 from apps.quality.services import checksheet_parameters
 from apps.reporting import selectors
 
@@ -110,6 +111,7 @@ def product(request, production_id):
 @operator_only
 def components(request, production_id):
     order = _order(production_id)
+    sync_order_components(order)
     rows = order.components.select_related(
         "component__primary_process", "component__primary_operation"
     ).order_by("component__sequence")
@@ -122,6 +124,7 @@ def components(request, production_id):
 def component_operations(request, production_id, part_number):
     """Operation picker for one component."""
     order = _order(production_id)
+    sync_order_components(order)
     component = get_object_or_404(
         ProductComponent, product=order.product, part_number=part_number
     )
@@ -135,14 +138,23 @@ def component_operations(request, production_id, part_number):
             "process", "operation", "machine"
         ).filter(is_active=True)
     }
+    # The Primary Process / Operation set on the component in master data.
+    primary_op = component.primary_operation
+    primary_process = component.primary_process or (primary_op.process if primary_op else None)
+
     operations = []
     seen = set()
     for pp in order.ordered_processes:
         co = component_ops.get(pp.process_id)
+        if co:
+            operation = co.operation
+        elif primary_op and primary_process and pp.process_id == primary_process.pk:
+            operation = primary_op
+        else:
+            operation = pp.routing_step.operation if pp.routing_step else None
         operations.append({
             "co": co, "process": pp.process,
-            "operation": (co.operation if co
-                          else (pp.routing_step.operation if pp.routing_step else None)),
+            "operation": operation,
             "status": pp.status, "available": True,
         })
         seen.add(pp.process_id)
@@ -153,6 +165,12 @@ def component_operations(request, production_id, part_number):
             continue
         operations.append({
             "co": co, "process": co.process, "operation": co.operation,
+            "status": ProcessStatus.NOT_STARTED, "available": False,
+        })
+
+    if primary_process and primary_process.pk not in seen and primary_process.pk not in component_ops:
+        operations.append({
+            "co": None, "process": primary_process, "operation": primary_op,
             "status": ProcessStatus.NOT_STARTED, "available": False,
         })
 
@@ -181,12 +199,18 @@ def operation_detail(request, production_id, part_number, process):
         operation=co.operation if co else None,
         doc_types=[DocumentType.DRAWING],
     )
+    doc_pk = request.GET.get("doc")
+    selected_drawing = (
+        drawings.filter(pk=doc_pk).first() if doc_pk and doc_pk.isdigit() else None
+    ) or drawings.first()
 
     return render(request, "operator/operation_detail.html", _op_context(
         request, order=order, component=component, process=proc, co=co, pp=pp,
+        machine=(co.machine if co and co.machine else None) or (pp.machine if pp else None),
         instructions=co.instructions.all() if co else [],
         spec_values=co.spec_values if co else [],
-        drawings=drawings, drawing=drawings.first(),
+        drawings=drawings, drawing=selected_drawing,
+        show_drawing=selected_drawing is not None and bool(request.GET.get("doc")),
         page_title=f"{component.part_number} - {proc.name}",
     ))
 

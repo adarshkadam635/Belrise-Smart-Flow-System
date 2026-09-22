@@ -24,7 +24,7 @@
       <thead><tr><th>Document</th><th>Rev</th></tr></thead>
       <tbody>{% for d in docs %}
         <tr {% if selected and d.pk == selected.pk %}style="background:#F0FDF4"{% endif %}>
-          <td><a href="?{% if order %}pid={{ order.production_id }}&{% endif %}doc={{ d.pk }}">{{ d.title }}</a>
+          <td><a href="?{% if order %}pid={{ order.production_id }}&{% if component %}part={{ component.part_number }}&{% endif %}{% endif %}doc={{ d.pk }}">{{ d.title }}</a>
             <div class="mono t-xs t-muted">{{ d.document_id }}</div></td>
           <td>{{ d.revision }}</td></tr>
       {% empty %}<tr><td colspan="2"><div class="empty">No approved {{ doc_label|lower }} available.</div></td></tr>{% endfor %}</tbody>

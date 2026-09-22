@@ -20,7 +20,7 @@
           {% if component.material %}<dt>Material</dt><dd>{{ component.material }}</dd>{% endif %}
           {% if component.dimensions %}<dt>Dimensions</dt><dd>{{ component.dimensions }}</dd>{% endif %}
         {% endfor %}
-        <dt>Machine</dt><dd class="mono">{{ co.machine.machine_id|default:pp.machine.machine_id|default:"&ndash;" }}</dd>
+        <dt>Machine</dt><dd class="mono">{{ machine.machine_id|default:"&ndash;" }}</dd>
         <dt>Fixture / Die</dt><dd class="mono">{{ co.fixture_die|dash }}</dd>
         {% if co.expected_result %}<dt>Expected Result</dt><dd>{{ co.expected_result }}</dd>{% endif %}
       </dl>
@@ -42,19 +42,19 @@
   <div class="card">
     <div class="card-head">{% icon "file-image" 16 %}<h3>Part Image / Drawing</h3>
       <div class="spacer"></div>
-      <span class="badge badge-blue">2D Drawing</span></div>
+      <span class="badge badge-blue">{{ component.part_number }}</span></div>
     <div class="card-body">
       <div class="doc-viewer" id="drawingBox">
-        {% if drawing and drawing.file %}
+        {% if not show_drawing and co.part_image %}
+          <img id="drawingImg" src="{{ co.part_image.url }}" alt="{{ component.part_number }}" style="transition:transform .15s">
+        {% elif not show_drawing and component.image %}
+          <img id="drawingImg" src="{{ component.image.url }}" alt="{{ component.part_number }}" style="transition:transform .15s">
+        {% elif drawing and drawing.file %}
           {% if drawing.extension == ".pdf" %}
             <iframe src="{{ drawing.file.url }}" style="height:430px" title="{{ drawing.title }}"></iframe>
           {% else %}
             <img id="drawingImg" src="{{ drawing.file.url }}" alt="{{ drawing.title }}" style="transition:transform .15s">
           {% endif %}
-        {% elif co.part_image %}
-          <img id="drawingImg" src="{{ co.part_image.url }}" alt="{{ component.part_number }}" style="transition:transform .15s">
-        {% elif component.image %}
-          <img id="drawingImg" src="{{ component.image.url }}" alt="{{ component.part_number }}" style="transition:transform .15s">
         {% else %}
           <div class="t-muted" style="text-align:center">{% icon "file-image" 30 %}
             <div class="t-xs mt-14">No approved drawing is available for this operation.</div></div>
@@ -70,7 +70,7 @@
       </div>
       {% if drawings|length > 1 %}
       <div class="divider"></div>
-      <div class="lbl">Other approved drawings</div>
+      <div class="lbl">Approved drawings</div>
       <div class="row">
         {% for d in drawings %}<a class="btn btn-sm" href="?doc={{ d.pk }}">{{ d.document_id }} Rev {{ d.revision }}</a>{% endfor %}
       </div>

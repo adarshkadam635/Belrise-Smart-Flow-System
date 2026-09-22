@@ -342,6 +342,10 @@ def md_component_detail(request, pk):
         "doc_types": [(t.value, t.label) for t in COMPONENT_DOC_TYPES],
         "can_manage_docs": _can_manage_documents(request.user),
         "can_edit_master": _can_edit_master(request.user),
+        # Product-level documents apply to every sub-part of the product.
+        "product_documents": component.product.documents.filter(
+            is_active=True, component__isnull=True
+        ).order_by("document_type", "document_id"),
         "page_title": component.name,
         "crumbs": crumbs(
             ("Master Data", url("md_products")),

@@ -124,6 +124,30 @@ def create_production_order(
     return order
 
 
+def sync_order_components(order: ProductionOrder) -> None:
+    """
+    Bring an open order's sub-part list and required quantities in line with
+    master data, so edits made after the Production ID was created show up on
+    the operator screens immediately.
+    """
+    if order.status in {
+        ProductionOrderStatus.COMPLETED, ProductionOrderStatus.CLOSED,
+        ProductionOrderStatus.DISPATCHED,
+    }:
+        return
+    existing = {pc.component_id: pc for pc in order.components.all()}
+    for component in order.product.components.filter(is_active=True):
+        required = component.quantity_per_assembly * order.target_quantity
+        pc = existing.get(component.pk)
+        if pc is None:
+            ProductionComponent.objects.create(
+                production_order=order, component=component, required_quantity=required,
+            )
+        elif pc.required_quantity != required:
+            pc.required_quantity = required
+            pc.save(update_fields=["required_quantity", "updated_at"])
+
+
 # ==========================================================================
 # Status transitions
 # ==========================================================================
