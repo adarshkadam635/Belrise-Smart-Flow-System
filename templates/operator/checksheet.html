@@ -5,9 +5,9 @@
   <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
   <a href="{% url 'portal:op_product' order.production_id %}">{{ order.production_id }}</a>
   <span class="sep">{% icon "chevron-right" 12 %}</span>
-  <a href="{% url 'portal:op_operations' order.production_id component.part_number %}">{{ component.part_number }}</a>
+  <a href="{% url 'portal:op_process_components' order.production_id process.slug %}">{{ process.name }}</a>
   <span class="sep">{% icon "chevron-right" 12 %}</span>
-  <a href="{% url 'portal:op_operation' order.production_id component.part_number process.slug %}">{{ process.name }}</a>
+  <a href="{% url 'portal:op_operation' order.production_id component.part_number process.slug %}">{{ component.part_number }}</a>
   <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">Checksheet</span>
 </div>
 

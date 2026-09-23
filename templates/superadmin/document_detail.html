@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% load icons budve %}
+{% extends "base.html" %}{% load doc_preview icons budve %}
 {% block title %}{{ document.document_id }}{% endblock %}
 {% block content %}
 {% include "partials/_crumbs.html" %}
@@ -12,21 +12,7 @@
   <div class="card">
     <div class="card-head">{% icon "eye" 16 %}<h3>Preview</h3></div>
     <div class="card-body">
-      <div class="doc-viewer">
-        {% if document.file and document.is_previewable %}
-          {% if document.extension == ".pdf" %}
-            <iframe src="{{ document.file.url }}" style="height:520px" title="{{ document.title }}"></iframe>
-          {% else %}
-            <img src="{{ document.file.url }}" alt="{{ document.title }}">
-          {% endif %}
-        {% elif document.file %}
-          <div style="text-align:center">{% icon "file-text" 34 %}
-            <div class="t-muted t-xs mt-14">{{ document.file_name }} ({{ document.size_label }})<br>
-            Preview is not available for this format &mdash; download to view.</div></div>
-        {% else %}
-          <div class="t-muted">No file attached.</div>
-        {% endif %}
-      </div>
+      {% doc_preview document 520 %}
     </div>
   </div>
 

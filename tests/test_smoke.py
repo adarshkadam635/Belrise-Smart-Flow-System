@@ -230,7 +230,9 @@ class SeededDataIntegrityTests(TestCase):
     def test_seeded_roles_cover_the_specification(self):
         from apps.accounts.models import Role
 
-        self.assertEqual(Role.objects.count(), 11)
+        # 12 = the 11 original roles plus the Dispatch Sub Admin, which owns the
+        # Dispatch process now that it is split out of PDI.
+        self.assertEqual(Role.objects.count(), 12)
 
     def test_seed_is_idempotent(self):
         from apps.production.models import ProductionOrder

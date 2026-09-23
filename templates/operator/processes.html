@@ -1,0 +1,36 @@
+{% extends "operator/base.html" %}{% load icons budve %}
+{% block title %}Select Process{% endblock %}
+{% block content %}
+<div class="crumbs">
+  <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_product' order.production_id %}">{{ order.production_id }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">Select Process</span>
+</div>
+
+<div class="card">
+  <div class="card-head">{% icon "git-branch" 16 %}<h3>Select Process</h3></div>
+  <div class="card-body">
+    {% for p in processes %}
+    <a class="op-list-item" href="{% url 'portal:op_process_components' order.production_id p.process.slug %}">
+      <div class="op-list-ico kpi-icon
+        {% if p.process.code == 'BENDING' %}i-blue{% elif p.process.code == 'PRESSING' %}i-green
+        {% elif p.process.code == 'WELDING' %}i-amber{% elif p.process.code == 'PAINTING' %}i-teal{% else %}i-slate{% endif %}">
+        {% if p.process.code == 'BENDING' %}{% icon "git-branch" 17 %}
+        {% elif p.process.code == 'PRESSING' %}{% icon "layers" 17 %}
+        {% elif p.process.code == 'WELDING' %}{% icon "flame" 17 %}
+        {% elif p.process.code == 'PAINTING' %}{% icon "paint-bucket" 17 %}
+        {% else %}{% icon "truck" 17 %}{% endif %}
+      </div>
+      <div style="flex:1">
+        <div class="t-strong">{{ p.process.name }}</div>
+        <div class="t-xs t-muted">{{ p.count }} sub part{{ p.count|pluralize }} assigned</div>
+      </div>
+      {% badge p.status %}
+      {% icon "chevron-right" 16 %}
+    </a>
+    {% empty %}
+      <div class="empty">No processes are routed for this order.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

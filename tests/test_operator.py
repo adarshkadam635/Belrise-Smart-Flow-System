@@ -146,6 +146,27 @@ class OperatorWorkflowTests(TestCase):
         self.assertContains(success, "Production Updated Successfully!")
         self.assertContains(success, "IA343865")
 
+    def test_counter_starts_from_what_is_still_pending_for_the_part(self):
+        url = reverse("portal:op_counter", args=[self.pid, self.part, "bending"])
+        required = self.order.components.get(component=self.world["component"]).required_quantity
+
+        response = self.client.get(url)
+        self.assertContains(response, f'name="input_quantity" data-count="input" value="{required}"')
+
+        self.client.post(url, {"input_quantity": 50, "good_quantity": 40,
+                               "rework_quantity": 0, "reject_quantity": 0,
+                               "pending_quantity": 10})
+        left = required - 40
+        response = self.client.get(url)
+        self.assertContains(response, f'name="input_quantity" data-count="input" value="{left}"')
+
+        # Any operator of the process sees the same balance - and cannot overshoot it.
+        response = self.client.post(url, {"input_quantity": left + 1, "good_quantity": left + 1,
+                                           "rework_quantity": 0, "reject_quantity": 0,
+                                           "pending_quantity": 0}, follow=True)
+        self.assertContains(response, f"still pending for {self.part} at Bending")
+        self.assertEqual(ProductionCount.objects.count(), 1)
+
     def test_unreconciled_count_is_refused_with_a_message(self):
         response = self.client.post(
             reverse("portal:op_counter", args=[self.pid, self.part, "bending"]),

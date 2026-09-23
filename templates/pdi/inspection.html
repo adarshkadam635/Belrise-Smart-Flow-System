@@ -10,7 +10,13 @@
 <div class="grid grid-1-2">
   <div class="card">
     <div class="card-head">{% icon "info" 16 %}<h3>PDI Details</h3></div>
-    <div class="card-body"><dl class="kv">
+    <div class="card-body">
+    {% if pdi.product.inspection_image %}
+      <img src="{{ pdi.product.inspection_image.url }}" alt="{{ pdi.product.name }}"
+           style="width:100%;height:190px;object-fit:contain;background:#F8FAFC;
+                  border:1px solid var(--line-soft);border-radius:8px;margin-bottom:12px">
+    {% endif %}
+    <dl class="kv">
       <dt>PDI ID</dt><dd class="mono">{{ pdi.pdi_id }}</dd>
       <dt>Production ID</dt><dd class="mono">{{ pdi.production_id }}</dd>
       <dt>Product</dt><dd>{{ pdi.product.name }}</dd>
@@ -33,10 +39,10 @@
             {% for row in checklist %}
             <tr data-lower="" data-upper="">
               <td class="num">{{ forloop.counter }}</td>
-              <td class="t-strong">{{ row.parameter }}
-                <input type="hidden" name="parameter_{{ row.index }}" value="{{ row.parameter }}"></td>
-              <td>{{ row.specification }}
-                <input type="hidden" name="spec_{{ row.index }}" value="{{ row.specification }}"></td>
+              {# Parameter, specification and limits come from the master
+                 checklist server-side, so they are not posted back. #}
+              <td class="t-strong">{{ row.parameter }}</td>
+              <td>{{ row.specification }}</td>
               <td class="num"><input type="text" name="actual_{{ row.index }}" data-actual
                      value="{{ row.actual_value }}" style="height:30px;text-align:right"></td>
               <td data-result>{% if row.result %}{% badge row.result %}{% else %}<span class="t-muted t-xs">&mdash;</span>{% endif %}</td>

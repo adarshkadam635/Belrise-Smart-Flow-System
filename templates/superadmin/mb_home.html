@@ -1,0 +1,40 @@
+{% extends "list_base.html" %}{% load icons budve %}
+{% block head_sub %}
+<div class="page-sub">Register the major product first, then build its processes, sub-parts and checksheets.</div>
+{% endblock %}
+{% block actions %}
+{% if can_edit_master %}
+<a class="btn btn-primary" href="{% url 'portal:md_product_create' %}">{% icon "plus" 15 %} Add Major Product</a>
+{% endif %}
+{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="padding:13px 16px 0">
+  <div class="search-inline"><span class="ico">{% icon "search" 15 %}</span>
+    <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search major product..."></div>
+  <button class="btn btn-sm" type="submit">{% icon "filter" 14 %} Filter</button>
+</form>
+{% endblock %}
+{% block thead %}
+<th>Product Code</th><th>Major Product</th><th>Customer</th><th>Painting</th>
+<th class="num">Sub-Parts</th><th></th>
+{% endblock %}
+{% block tbody %}
+{% for p in page_obj %}
+<tr>
+  <td class="mono t-strong">{{ p.product_code }}</td>
+  <td>{{ p.name }}</td>
+  <td class="t-xs t-muted">{{ p.customer.name|dash }}</td>
+  <td class="t-xs">{{ p.painting_label }}</td>
+  <td class="num">{{ p.subpart_count }}</td>
+  <td class="num">
+    <a class="btn btn-sm btn-primary" href="{% url 'portal:mb_processes' p.product_code %}">
+      Build {% icon "chevron-right" 14 %}
+    </a>
+  </td>
+</tr>
+{% empty %}
+<tr><td colspan="6"><div class="empty">
+  No products yet. Register the major product first, then build its processes.
+</div></td></tr>
+{% endfor %}
+{% endblock %}

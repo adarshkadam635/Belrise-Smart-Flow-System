@@ -7,7 +7,8 @@ from collections import defaultdict
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Count, Sum
+from django.db import models
+from django.db.models import Count, Max, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -20,6 +21,7 @@ from apps.core.constants import (
     MachineStatus,
     NCRStatus,
     Priority,
+    ProcessCode,
     ProcessStatus,
     ProductionOrderStatus,
     RoleCode,
@@ -39,8 +41,11 @@ from apps.master_data.models import (
     Product,
     ProductComponent,
     RawMaterial,
+    Routing,
+    RoutingStep,
     Supplier,
 )
+from apps.master_data.services import sync_painting_routing
 from apps.pdi.models import PackingOrder, PDIOrder
 from apps.production.models import ProductionCount, ProductionOrder, ProductionProcess
 from apps.quality.models import CAPA, NCR, Defect, Inspection, Rejection, Rework
@@ -105,6 +110,7 @@ def dashboard(request):
 # Master data
 # ==========================================================================
 MASTER_TABS = [
+    ("Process Builder", "mb_home"),
     ("Products", "md_products"), ("Components", "md_components"),
     ("Raw Materials", "md_raw_materials"), ("Machines", "md_machines"),
     ("Processes", "md_processes"), ("Operations", "md_operations"),
@@ -184,6 +190,8 @@ def md_product_detail(request, code):
         "can_edit_master": _can_edit_master(request.user),
         "doc_types": [(t.value, t.label) for t in PRODUCT_DOC_TYPES],
         "can_manage_docs": _can_manage_documents(request.user),
+        "delete_blockers": _delete_blockers(product),
+        "delete_cascade": _product_cascade(product),
         "crumbs": crumbs(("Master Data", url("md_products")),
                          ("Products", url("md_products")), (product.product_code, None)),
     })
@@ -236,29 +244,179 @@ def md_product_form(request, code=None):
             product.updated_by = request.user
             if request.FILES.get("image"):
                 product.image = request.FILES["image"]
+            if request.FILES.get("pdi_image"):
+                product.pdi_image = request.FILES["pdi_image"]
             product.full_clean(exclude=["created_by", "updated_by"])
             product.save()
+            # The painting line is chosen at registration, which is what makes
+            # the major part show up under Painting in the process builder.
+            product.painting_operations.set(
+                Operation.objects.filter(
+                    pk__in=data.getlist("painting_operations"),
+                    process__code=ProcessCode.PAINTING,
+                    is_process_step=True,
+                )
+            )
+            # Ticking a coating line is the whole instruction: the Painting
+            # step is routed automatically so it reaches the machine user.
+            sync_painting_routing(product, actor=request.user, request=request)
             record_audit(
                 user=request.user, request=request, obj=product, module="Master Data",
                 action=AuditAction.UPDATE if instance else AuditAction.CREATE,
                 new_value={"product_code": product.product_code, "name": product.name},
                 reason="Product updated" if instance else "Product created",
             )
-            messages.success(request, f"Product {product.product_code} "
-                                      f"{'updated' if instance else 'created'}.")
-            return redirect("portal:md_product_detail", code=product.product_code)
+            if instance:
+                messages.success(request, f"Product {product.product_code} updated.")
+                return redirect("portal:md_product_detail", code=product.product_code)
+            # A newly registered major product goes straight into its own
+            # process list, which is where its sub-parts are added.
+            messages.success(
+                request,
+                f"Product {product.product_code} created. "
+                f"Now pick a process and add its sub-parts.",
+            )
+            return redirect("portal:mb_processes", code=product.product_code)
         except ValidationError as exc:
             error = "; ".join(exc.messages)
 
     title = f"Edit {instance.product_code}" if instance else "Add Product"
+    chosen_painting = (
+        [str(pk) for pk in instance.painting_operations.values_list("pk", flat=True)]
+        if instance else (data.getlist("painting_operations") if data else [])
+    )
     return render(request, "superadmin/md_product_form.html", {
         "instance": instance, "error": error,
         "form": defaultdict(str, data.items() if data else []),
+        # Only the coating lines the builder shows as tiles, never Painting's
+        # other routable operations (surface prep, curing, ...).
+        "painting_operations": Operation.objects.filter(
+            process__code=ProcessCode.PAINTING, is_active=True, is_process_step=True
+        ).order_by("sequence", "code"),
+        "chosen_painting": chosen_painting,
         "customers": Customer.objects.active(), "uoms": UOM.choices,
         "page_title": title,
         "crumbs": crumbs(("Master Data", url("md_products")),
                          ("Products", url("md_products")), (title, None)),
     })
+
+
+def _delete_blockers(product) -> list[str]:
+    """
+    Records that keep a product alive.
+
+    These are the PROTECT relations - manufacturing history that a QMS is not
+    allowed to lose.  A product carrying any of them is deactivated, not
+    deleted.
+    """
+    from apps.dispatch.models import DispatchItem
+    from apps.inventory.models import FinishedGoods
+    from apps.pdi.models import PackingOrder, PDIOrder
+
+    checks = [
+        ("production order", ProductionOrder.objects.filter(product=product).count()),
+        ("PDI order", PDIOrder.objects.filter(product=product).count()),
+        ("packing order", PackingOrder.objects.filter(product=product).count()),
+        ("finished goods record", FinishedGoods.objects.filter(product=product).count()),
+        ("dispatch item", DispatchItem.objects.filter(product=product).count()),
+    ]
+    return [
+        f"{count} {label}{'' if count == 1 else 's'}"
+        for label, count in checks if count
+    ]
+
+
+def _product_cascade(product) -> list[str]:
+    """What a delete would take with it, so the confirmation is informed."""
+    counts = [
+        ("sub-part", product.components.count()),
+        ("BOM", product.boms.count()),
+        ("routing", product.routings.count()),
+        ("checksheet row", product.quality_parameters.count()),
+        ("document", product.documents.count()),
+        ("revision", product.revisions.count()),
+    ]
+    return [
+        f"{count} {label}{'' if count == 1 else 's'}"
+        for label, count in counts if count
+    ]
+
+
+@role_required(*MASTER_WRITE_ROLES)
+def md_product_delete(request, code):
+    """
+    Delete a product, or explain why it cannot be deleted.
+
+    The product code has to be typed back to confirm - these screens are used
+    on a shop floor and a mis-click must not erase a part master.
+    """
+    from apps.audit.services import record_audit
+
+    product = get_object_or_404(Product, product_code=code)
+    detail = redirect("portal:md_product_detail", code=product.product_code)
+    if request.method != "POST":
+        return detail
+
+    blockers = _delete_blockers(product)
+    if blockers:
+        messages.error(
+            request,
+            f"{product.product_code} cannot be deleted - it still has "
+            f"{', '.join(blockers)}. Deactivate it instead to take it out of use "
+            f"while keeping its manufacturing history.",
+        )
+        return detail
+
+    typed = (request.POST.get("confirm") or "").strip()
+    if typed.upper() != product.product_code.upper():
+        messages.error(
+            request,
+            f"Type {product.product_code} exactly to confirm the deletion.",
+        )
+        return detail
+
+    label, cascade = product.product_code, _product_cascade(product)
+    record_audit(
+        user=request.user, request=request, obj=product, module="Master Data",
+        action=AuditAction.DELETE, reason="Product deleted",
+        object_label=f"{product.product_code} - {product.name}",
+        old_value={"product_code": product.product_code, "name": product.name,
+                   "removed_with_it": cascade},
+    )
+    product.delete()
+    messages.success(
+        request,
+        f"Product {label} deleted"
+        + (f", along with its {', '.join(cascade)}." if cascade else "."),
+    )
+    return redirect("portal:md_products")
+
+
+@role_required(*MASTER_WRITE_ROLES)
+def md_product_deactivate(request, code):
+    """Take a product out of use without touching its history."""
+    from apps.audit.services import record_audit
+
+    product = get_object_or_404(Product, product_code=code)
+    detail = redirect("portal:md_product_detail", code=product.product_code)
+    if request.method != "POST":
+        return detail
+
+    product.is_active = not product.is_active
+    product.updated_by = request.user
+    product.save(update_fields=["is_active", "updated_by", "updated_at"])
+    record_audit(
+        user=request.user, request=request, obj=product, module="Master Data",
+        action=AuditAction.UPDATE,
+        reason="Product reactivated" if product.is_active else "Product deactivated",
+        new_value={"is_active": product.is_active},
+    )
+    messages.success(
+        request,
+        f"{product.product_code} "
+        f"{'reactivated' if product.is_active else 'deactivated'}.",
+    )
+    return detail
 
 
 PRODUCT_DOC_TYPES = [
@@ -588,13 +746,133 @@ def md_bom(request):
 def md_routing(request):
     product = _selected_product(request)
     routing = product.active_routing if product else None
+    next_revision = f"{(product.routings.count() + 1):02d}" if product else "01"
     return render(request, "superadmin/md_routing.html", _master_context(
         "md_routing", "Routing", {
             "products": Product.objects.active().order_by("product_code"),
-            "product": product, "routing": routing,
+            "product": product, "routing": routing, "next_revision": next_revision,
             "steps": routing.steps.select_related("process", "operation", "machine") if routing else [],
+            "processes": Process.objects.active(),
+            "operations": Operation.objects.select_related("process").order_by("process__sequence", "code"),
+            "machines": Machine.objects.active().select_related("process").order_by("machine_id"),
+            "can_edit_master": _can_edit_master(request.user),
         },
     ))
+
+
+@role_required(*MASTER_WRITE_ROLES)
+def md_routing_action(request):
+    """Master Data Admin defines how a product's process flow is routed:
+    create a routing revision, then add/reorder/remove its steps."""
+    from decimal import Decimal, InvalidOperation
+
+    from apps.audit.services import record_audit
+
+    if request.method != "POST":
+        return redirect("portal:md_routing")
+
+    product = Product.objects.filter(pk=request.POST.get("product")).first()
+    back = redirect(f"{url('md_routing')}?product={product.product_code}" if product else "portal:md_routing")
+    action = request.POST.get("action")
+
+    try:
+        if action == "new_revision":
+            if not product:
+                raise ValidationError("Select a product first.")
+            revision = (request.POST.get("revision") or "").strip()
+            if not revision:
+                raise ValidationError("Revision is required.")
+            if Routing.objects.filter(product=product, revision=revision).exists():
+                raise ValidationError(f"Revision {revision} already exists for {product.product_code}.")
+            Routing.objects.filter(product=product, is_active=True).update(is_active=False)
+            routing = Routing.objects.create(
+                product=product, revision=revision,
+                effective_date=request.POST.get("effective_date") or timezone.localdate(),
+                remarks=(request.POST.get("remarks") or "").strip(),
+                created_by=request.user,
+            )
+            record_audit(
+                user=request.user, request=request, obj=routing, module="Master Data",
+                action=AuditAction.CREATE, reason="Routing revision created",
+                new_value={"product": product.product_code, "revision": revision},
+            )
+            messages.success(request, f"Routing revision {revision} created for {product.product_code}.")
+
+        elif action == "add_step":
+            if not product:
+                raise ValidationError("Select a product first.")
+            # The first step of a product that has never been routed opens
+            # revision 01 by itself, so a new product needs no setup step.
+            routing = product.active_routing
+            if not routing:
+                routing = Routing.objects.create(
+                    product=product, revision="01", created_by=request.user,
+                    remarks="Opened with the first routing step.",
+                )
+                messages.success(request, f"Routing revision 01 started for {product.product_code}.")
+            process = Process.objects.filter(pk=request.POST.get("process")).first()
+            if not process:
+                raise ValidationError("Select which process this step routes through.")
+            try:
+                std_time = Decimal(request.POST.get("standard_time_min") or "0")
+            except InvalidOperation:
+                raise ValidationError("Standard time must be a number.")
+            next_step = (routing.steps.aggregate(Max("step_no"))["step_no__max"] or 0) + 1
+            step = RoutingStep.objects.create(
+                routing=routing, step_no=next_step, process=process,
+                operation=Operation.objects.filter(pk=request.POST.get("operation") or None).first(),
+                machine=Machine.objects.filter(pk=request.POST.get("machine") or None).first(),
+                standard_time_min=std_time,
+                is_required=request.POST.get("is_required") == "on",
+                skip_allowed=request.POST.get("skip_allowed") == "on",
+                quality_gate=request.POST.get("quality_gate") == "on",
+            )
+            record_audit(
+                user=request.user, request=request, obj=step, module="Master Data",
+                action=AuditAction.CREATE, reason="Routing step added",
+                new_value={"routing": str(routing), "step_no": next_step, "process": process.code},
+            )
+            messages.success(request, f"Step {next_step} &middot; {process.name} added to the routing.")
+
+        elif action == "delete_step":
+            step = get_object_or_404(RoutingStep, pk=request.POST.get("step_id"))
+            routing = step.routing
+            product = product or routing.product
+            back = redirect(f"{url('md_routing')}?product={routing.product.product_code}")
+            label = f"Step {step.step_no} &middot; {step.process.name}"
+            step.delete()
+            for i, s in enumerate(routing.steps.order_by("step_no"), start=1):
+                if s.step_no != i:
+                    RoutingStep.objects.filter(pk=s.pk).update(step_no=i)
+            record_audit(
+                user=request.user, request=request, obj=routing, module="Master Data",
+                action=AuditAction.DELETE, reason="Routing step removed",
+                new_value={"removed": label},
+            )
+            messages.success(request, f"{label} removed from the routing.")
+
+        elif action == "move_step":
+            step = get_object_or_404(RoutingStep, pk=request.POST.get("step_id"))
+            routing = step.routing
+            back = redirect(f"{url('md_routing')}?product={routing.product.product_code}")
+            direction = request.POST.get("direction")
+            if direction == "up":
+                sibling = routing.steps.filter(step_no__lt=step.step_no).order_by("-step_no").first()
+            else:
+                sibling = routing.steps.filter(step_no__gt=step.step_no).order_by("step_no").first()
+            if sibling:
+                this_no, other_no = step.step_no, sibling.step_no
+                RoutingStep.objects.filter(pk=step.pk).update(step_no=999999)
+                RoutingStep.objects.filter(pk=sibling.pk).update(step_no=this_no)
+                RoutingStep.objects.filter(pk=step.pk).update(step_no=other_no)
+
+        else:
+            raise ValidationError("Unknown routing action.")
+
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+
+    return back
 
 
 def _selected_product(request):
@@ -696,10 +974,85 @@ def prod_order_detail(request, production_id):
         "documents": order.documents.all(),
         "genealogy": genealogy(order) if tab == "history" else None,
         "qr": qr_data_uri(build_production_payload(order)),
+        "can_edit_master": _can_edit_master(request.user),
+        "delete_cascade": _order_cascade(order),
         "page_title": order.production_id,
         "crumbs": crumbs(("Production", url("prod_orders")),
                          ("Production Orders", url("prod_orders")), (order.production_id, None)),
     })
+
+
+def _order_cascade(order) -> list[str]:
+    """Everything a Production ID takes with it - counts, inspections, PDI."""
+    from apps.pdi.models import PackingOrder, PDIOrder
+    from apps.quality.models import Defect, Inspection
+
+    counts = [
+        ("production count", order.counts.count()),
+        ("process row", order.processes.count()),
+        ("inspection", Inspection.objects.filter(production_order=order).count()),
+        ("defect", Defect.objects.filter(production_order=order).count()),
+        ("PDI order", PDIOrder.objects.filter(production_order=order).count()),
+        ("packing order", PackingOrder.objects.filter(production_order=order).count()),
+        ("history entry", order.history.count()),
+    ]
+    return [
+        f"{count} {label}{'' if count == 1 else 's'}"
+        for label, count in counts if count
+    ]
+
+
+@role_required(*MASTER_WRITE_ROLES)
+def prod_order_delete(request, production_id):
+    """
+    Delete a Production ID and everything recorded against it.
+
+    A dispatched order is protected at the database level - once goods have
+    left the plant the record stays.  Anything else can go, but the Production
+    ID has to be typed back first and the cascade is written to the audit log,
+    because the quality record goes with it.
+    """
+    from django.db.models import ProtectedError
+
+    from apps.audit.services import record_audit
+
+    order = get_object_or_404(ProductionOrder, production_id=production_id)
+    detail = redirect("portal:prod_order_detail", production_id=order.production_id)
+    if request.method != "POST":
+        return detail
+
+    typed = (request.POST.get("confirm") or "").strip()
+    if typed.upper() != order.production_id.upper():
+        messages.error(
+            request, f"Type {order.production_id} exactly to confirm the deletion."
+        )
+        return detail
+
+    label, cascade = order.production_id, _order_cascade(order)
+    record_audit(
+        user=request.user, request=request, obj=order, module="Production",
+        action=AuditAction.DELETE, reason="Production order deleted",
+        object_label=order.production_id, production_id=order.production_id,
+        old_value={"product": order.product.product_code,
+                   "status": order.status, "target": order.target_quantity,
+                   "removed_with_it": cascade},
+    )
+    try:
+        order.delete()
+    except ProtectedError:
+        messages.error(
+            request,
+            f"{order.production_id} has been dispatched, so its record is kept. "
+            f"Close the order instead.",
+        )
+        return detail
+
+    messages.success(
+        request,
+        f"Production ID {label} deleted"
+        + (f", along with its {', '.join(cascade)}." if cascade else "."),
+    )
+    return redirect("portal:prod_orders")
 
 
 @admin_required
@@ -776,6 +1129,53 @@ def prod_history(request):
     })
 
 
+def _product_defaults() -> dict:
+    """
+    Everything master data already knows about each product, keyed by pk.
+
+    The Create Production screen fills itself in from this the moment a product
+    is picked, so nothing that was entered once has to be typed again.
+    """
+    products = Product.objects.active().select_related("customer").prefetch_related(
+        "painting_operations",
+        models.Prefetch(
+            "routings",
+            queryset=Routing.objects.filter(is_active=True)
+            .order_by("-effective_date")
+            .prefetch_related("steps__process", "steps__machine"),
+            to_attr="active_routings",
+        ),
+    ).order_by("product_code")
+
+    defaults = {}
+    for product in products:
+        routing = product.active_routings[0] if product.active_routings else None
+        steps = sorted(routing.steps.all(), key=lambda s: s.step_no) if routing else []
+        defaults[str(product.pk)] = {
+            "code": product.product_code,
+            "name": product.name,
+            "part_number": product.part_number,
+            "drawing_number": product.drawing_number,
+            "revision": product.revision_label,
+            "uom": product.get_uom_display(),
+            "customer": str(product.customer_id) if product.customer_id else "",
+            "customer_name": product.customer.name if product.customer else "",
+            "target": product.standard_target_qty or "",
+            "painting": product.painting_label,
+            "subparts": product.components.filter(is_active=True).count(),
+            "image": product.image.url if product.image else "",
+            "routing": (
+                f"Rev {routing.revision}" if routing else ""
+            ),
+            "steps": [
+                {"no": s.step_no, "process": s.process.name,
+                 "machine": s.machine.machine_id if s.machine else ""}
+                for s in steps
+            ],
+        }
+    return defaults
+
+
 @admin_required
 def prod_create(request):
     """Quick action: Create Production."""
@@ -783,9 +1183,13 @@ def prod_create(request):
     if request.method == "POST":
         from apps.production.services import create_production_order
 
-        product = Product.objects.filter(pk=request.POST.get("product")).first()
+        product = Product.objects.filter(pk=request.POST.get("product") or None).first()
+        raw_quantity = (request.POST.get("target_quantity") or "").strip()
         try:
-            quantity = int(request.POST.get("target_quantity") or 0)
+            # Left blank, the product's standard target quantity stands in.
+            quantity = int(raw_quantity) if raw_quantity else (
+                product.standard_target_qty if product else 0
+            )
         except ValueError:
             quantity = 0
         if product is None or quantity <= 0:
@@ -793,7 +1197,7 @@ def prod_create(request):
         else:
             order = create_production_order(
                 product=product, target_quantity=quantity,
-                customer=Customer.objects.filter(pk=request.POST.get("customer")).first(),
+                customer=Customer.objects.filter(pk=request.POST.get("customer") or None).first(),
                 due_date=request.POST.get("due_date") or None,
                 priority=request.POST.get("priority") or Priority.MEDIUM,
                 batch_lot=request.POST.get("batch_lot", ""),
@@ -808,6 +1212,9 @@ def prod_create(request):
         "products": Product.objects.active().order_by("product_code"),
         "customers": Customer.objects.active(),
         "priorities": Priority.choices,
+        # Passed as a dict: json_script does the encoding, so encoding it here
+        # too would hand the browser a string instead of an object.
+        "product_defaults": _product_defaults(),
         "page_title": "Create Production",
         "crumbs": crumbs(("Production", url("prod_orders")), ("Create Production", None)),
     })
@@ -1218,6 +1625,12 @@ def hr_users(request):
     })
 
 
+def _pick(model, pk):
+    """Return the instance for a submitted select value, or None when left blank."""
+    pk = (pk or "").strip()
+    return model.objects.filter(pk=pk).first() if pk.isdigit() else None
+
+
 @role_required(RoleCode.SUPER_ADMIN)
 def hr_user_form(request, employee_id=None):
     from apps.accounts.models import Role, UserProfile
@@ -1244,11 +1657,11 @@ def hr_user_form(request, employee_id=None):
                     phone=data.get("phone", ""),
                     roles=roles,
                     organization=Organization.objects.first(),
-                    plant=Plant.objects.filter(pk=data.get("plant")).first(),
-                    department=Department.objects.filter(pk=data.get("department")).first(),
-                    process=Process.objects.filter(pk=data.get("process")).first(),
-                    machine=Machine.objects.filter(pk=data.get("machine")).first(),
-                    shift=Shift.objects.filter(pk=data.get("shift")).first(),
+                    plant=_pick(Plant, data.get("plant")),
+                    department=_pick(Department, data.get("department")),
+                    process=_pick(Process, data.get("process")),
+                    machine=_pick(Machine, data.get("machine")),
+                    shift=_pick(Shift, data.get("shift")),
                     designation=data.get("designation", ""),
                     actor=request.user, request=request,
                 )
@@ -1261,11 +1674,11 @@ def hr_user_form(request, employee_id=None):
                 instance.save()
                 assign_roles(instance, roles, actor=request.user, request=request)
                 profile, _ = UserProfile.objects.get_or_create(user=instance)
-                profile.plant = Plant.objects.filter(pk=data.get("plant")).first()
-                profile.department = Department.objects.filter(pk=data.get("department")).first()
-                profile.process = Process.objects.filter(pk=data.get("process")).first()
-                profile.machine = Machine.objects.filter(pk=data.get("machine")).first()
-                profile.shift = Shift.objects.filter(pk=data.get("shift")).first()
+                profile.plant = _pick(Plant, data.get("plant"))
+                profile.department = _pick(Department, data.get("department"))
+                profile.process = _pick(Process, data.get("process"))
+                profile.machine = _pick(Machine, data.get("machine"))
+                profile.shift = _pick(Shift, data.get("shift"))
                 profile.designation = data.get("designation", "")
                 profile.save()
                 if data.get("password"):

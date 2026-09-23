@@ -1,4 +1,4 @@
-{% extends "operator/base.html" %}{% load icons budve %}
+{% extends "operator/base.html" %}{% load doc_preview icons budve %}
 {% block title %}{{ doc_label }}{% endblock %}
 {% block content %}
 <div class="crumbs">
@@ -38,20 +38,8 @@
       {% if selected and selected.file %}<a class="btn btn-sm" href="{{ selected.file.url }}" download>{% icon "download" 13 %} Download</a>{% endif %}
     </div>
     <div class="card-body">
-      <div class="doc-viewer">
-        {% if selected and selected.file %}
-          {% if selected.extension == ".pdf" %}
-            <iframe src="{{ selected.file.url }}" style="height:520px" title="{{ selected.title }}"></iframe>
-          {% elif selected.is_previewable %}
-            <img src="{{ selected.file.url }}" alt="{{ selected.title }}">
-          {% else %}
-            <div style="text-align:center">{% icon "file-text" 32 %}
-              <div class="t-muted t-xs mt-14">{{ selected.file_name }} &mdash; download to view.</div></div>
-          {% endif %}
-        {% else %}
-          <div class="t-muted">Select a document to preview.</div>
-        {% endif %}
-      </div>
+      {% if selected %}{% doc_preview selected 520 %}
+      {% else %}<div class="doc-viewer"><div class="t-muted">Select a document to preview.</div></div>{% endif %}
     </div>
   </div>
 </div>

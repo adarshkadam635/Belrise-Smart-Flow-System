@@ -1,0 +1,74 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div>
+    <div class="page-title">{{ product.product_code }} &middot; {{ product.name }}</div>
+    <div class="page-sub">Choose the process to build. Sub-parts and checksheets are added inside each one.</div>
+  </div>
+  <div class="row">
+    <a class="btn" href="{% url 'portal:md_product_detail' product.product_code %}">
+      {% icon "file-text" 15 %} Product Master
+    </a>
+    {% if can_edit_master %}
+    <a class="btn" href="{% url 'portal:md_product_edit' product.product_code %}">
+      {% icon "edit" 15 %} Edit Product
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-14">
+  <div class="card-body row" style="gap:16px;align-items:center">
+    {% if product.image %}
+      <img src="{{ product.image.url }}" alt="{{ product.name }}" class="thumb-lg">
+    {% else %}
+      <div class="comp-ph" style="width:120px;height:90px;margin:0">No image</div>
+    {% endif %}
+    <div class="stack" style="flex:1">
+      <div><span class="t-xs t-muted">Part Number</span> &middot; <span class="t-strong">{{ product.part_number|dash }}</span></div>
+      <div><span class="t-xs t-muted">Customer</span> &middot; <span class="t-strong">{{ product.customer.name|dash }}</span></div>
+      <div><span class="t-xs t-muted">Painting</span> &middot; <span class="t-strong">{{ product.painting_label }}</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="comp-grid" style="grid-template-columns:repeat(3,1fr)">
+  {% for t in tiles %}
+  <a class="comp-card" href="{{ t.url }}" style="text-align:left">
+    <div class="row" style="gap:10px;align-items:center;margin-bottom:10px">
+      <div class="kpi-icon
+        {% if t.process.code == 'BENDING' %}i-green{% elif t.process.code == 'PRESSING' %}i-blue
+        {% elif t.process.code == 'WELDING' %}i-amber{% elif t.process.code == 'PAINTING' %}i-teal
+        {% elif t.process.code == 'PDI' %}i-blue{% else %}i-slate{% endif %}">{% icon t.icon 18 %}</div>
+      <div style="flex:1">
+        <div class="comp-pn">{{ t.process.name }}</div>
+        <div class="t-xs t-muted">Step {{ t.process.sequence }}</div>
+      </div>
+      {% icon "chevron-right" 16 %}
+    </div>
+    <div class="t-xs t-muted">
+      {% if t.process.requires_stages %}
+        Stage-wise &middot; {{ t.process.stage_list.count }} stages
+      {% elif t.major %}
+        Works on the major part
+      {% else %}
+        {{ t.process.operation_list.count|default:"No" }} operation{{ t.process.operation_list.count|pluralize }}
+      {% endif %}
+    </div>
+    <div class="t-xs" style="margin-top:6px">
+      {% if t.major and not t.selected %}
+        <span class="badge badge-slate">Not selected at registration</span>
+      {% elif t.count %}
+        <span class="badge badge-green">{{ t.count }} sub-part booking{{ t.count|pluralize }}</span>
+      {% elif t.major %}
+        <span class="badge badge-blue">Major part</span>
+      {% else %}
+        <span class="badge badge-slate">Nothing added yet</span>
+      {% endif %}
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

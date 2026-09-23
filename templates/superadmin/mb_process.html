@@ -1,0 +1,85 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div>
+    <div class="page-title">{{ process.name }}</div>
+    <div class="page-sub">
+      {{ product.product_code }} &middot; {{ product.name }} &mdash;
+      {% if process.requires_stages %}
+        pick the stage to add sub-parts to.
+      {% elif is_painting %}
+        the major part flows into the coating line chosen when it was registered.
+      {% else %}
+        pick the operation to add sub-parts to.
+      {% endif %}
+    </div>
+  </div>
+  <a class="btn" href="{% url 'portal:mb_processes' product.product_code %}">
+    {% icon "arrow-left" 15 %} All Processes
+  </a>
+</div>
+
+{% if is_painting %}
+<div class="alert alert-info mb-14">
+  This product is registered for <strong>{{ product.painting_label }}</strong>.
+  {% if can_edit_master %}
+    Change it on the <a href="{% url 'portal:md_product_edit' product.product_code %}">product registration form</a>.
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="comp-grid" style="grid-template-columns:repeat(3,1fr)">
+  {% for n in nodes %}
+  <a class="comp-card" href="{{ n.url }}" style="text-align:left">
+    <div class="row" style="gap:10px;align-items:center;margin-bottom:8px">
+      <div class="kpi-icon {% if process.requires_stages %}i-amber{% else %}i-blue{% endif %}">
+        {% if process.requires_stages %}{% icon "list-ordered" 18 %}{% else %}{% icon "settings-2" 18 %}{% endif %}
+      </div>
+      <div style="flex:1">
+        <div class="comp-pn">{{ n.label }}</div>
+        <div class="t-xs t-muted mono">{{ n.caption }}</div>
+      </div>
+      {% icon "chevron-right" 16 %}
+    </div>
+    {% if is_painting %}
+      {% if n.selected %}
+        <span class="badge badge-green">Major part routed here</span>
+      {% else %}
+        <span class="badge badge-slate">Not selected</span>
+      {% endif %}
+    {% elif n.count %}
+      <span class="badge badge-green">{{ n.count }} sub-part{{ n.count|pluralize }}</span>
+    {% else %}
+      <span class="badge badge-slate">No sub-parts yet</span>
+    {% endif %}
+  </a>
+  {% empty %}
+  <div class="empty">Nothing to build under {{ process.name }}.</div>
+  {% endfor %}
+</div>
+
+{% if process.requires_stages and can_edit_master %}
+<div class="card mt-14">
+  <div class="card-head">{% icon "edit" 16 %}<h3>Rename Stages</h3></div>
+  <div class="card-body">
+    <div class="t-xs t-muted mb-14">
+      The seven welding stages are created up front. Give them the names your shop floor uses.
+    </div>
+    {% for n in nodes %}
+    <form method="post" action="{% url 'portal:mb_stage_rename' product.product_code process.slug %}"
+          class="row" style="gap:8px;align-items:center;margin-bottom:8px">
+      {% csrf_token %}
+      <input type="hidden" name="stage" value="{{ n.stage.pk }}">
+      <span class="t-xs t-muted mono" style="width:64px">Stage {{ n.stage.sequence }}</span>
+      <input type="text" name="name" maxlength="120" value="{{ n.stage.name }}" style="max-width:260px" required>
+      <input type="text" name="instructions" maxlength="300" placeholder="Instructions (optional)"
+             value="{{ n.stage.instructions }}" style="flex:1">
+      <button class="btn btn-sm" type="submit">Save</button>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

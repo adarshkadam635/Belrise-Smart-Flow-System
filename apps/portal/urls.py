@@ -2,6 +2,7 @@
 from django.urls import path
 
 from .views import auth_views, common, operator, pdi_views
+from .views import master_builder as mb
 from .views import superadmin as sa
 from .views import workspace as ws
 
@@ -23,6 +24,27 @@ urlpatterns = [
     # ---- Super Admin: dashboard --------------------------------------
     path("admin-portal/", sa.dashboard, name="sa_dashboard"),
 
+    # ---- Master Data Admin: process builder --------------------------
+    # Product -> Process -> (operation | welding stage) -> sub-part -> checksheet
+    path("admin-portal/master-data/build/", mb.mb_home, name="mb_home"),
+    path("admin-portal/master-data/build/<str:code>/", mb.mb_processes, name="mb_processes"),
+    path("admin-portal/master-data/build/<str:code>/<str:process>/", mb.mb_process,
+         name="mb_process"),
+    # Literal segments come first so they are not swallowed by <str:node>.
+    path("admin-portal/master-data/build/<str:code>/<str:process>/stages/rename/",
+         mb.mb_stage_rename, name="mb_stage_rename"),
+    path("admin-portal/master-data/build/<str:code>/<str:process>/<str:node>/", mb.mb_node,
+         name="mb_node"),
+    path("admin-portal/master-data/build/<str:code>/<str:process>/<str:node>/save/",
+         mb.mb_node_action, name="mb_node_action"),
+    path("admin-portal/master-data/build/<str:code>/<str:process>/<str:node>/checklist/",
+         mb.mb_major_checksheet, name="mb_major_checksheet"),
+    path("admin-portal/master-data/build/<str:code>/<str:process>/<str:node>/photo/",
+         mb.mb_major_image, name="mb_major_image"),
+    path("admin-portal/master-data/build/<str:code>/<str:process>/<str:node>/assembly/",
+         mb.mb_stage_assembly, name="mb_stage_assembly"),
+    path("admin-portal/master-data/checksheet/<int:pk>/", mb.mb_checksheet, name="mb_checksheet"),
+
     # ---- Super Admin: master data ------------------------------------
     path("admin-portal/master-data/products/", sa.md_products, name="md_products"),
     path("admin-portal/master-data/products/new/", sa.md_product_form, name="md_product_create"),
@@ -30,6 +52,10 @@ urlpatterns = [
          name="md_product_edit"),
     path("admin-portal/master-data/products/<str:code>/documents/", sa.md_product_document,
          name="md_product_document"),
+    path("admin-portal/master-data/products/<str:code>/delete/", sa.md_product_delete,
+         name="md_product_delete"),
+    path("admin-portal/master-data/products/<str:code>/deactivate/", sa.md_product_deactivate,
+         name="md_product_deactivate"),
     path("admin-portal/master-data/products/<str:code>/", sa.md_product_detail,
          name="md_product_detail"),
     path("admin-portal/master-data/components/", sa.md_components, name="md_components"),
@@ -43,6 +69,7 @@ urlpatterns = [
     path("admin-portal/master-data/operations/", sa.md_operations, name="md_operations"),
     path("admin-portal/master-data/bom/", sa.md_bom, name="md_bom"),
     path("admin-portal/master-data/routing/", sa.md_routing, name="md_routing"),
+    path("admin-portal/master-data/routing/action/", sa.md_routing_action, name="md_routing_action"),
     path("admin-portal/master-data/customers/", sa.md_customers, name="md_customers"),
     path("admin-portal/master-data/suppliers/", sa.md_suppliers, name="md_suppliers"),
 
@@ -53,6 +80,8 @@ urlpatterns = [
     path("admin-portal/production/active/", sa.prod_active, name="prod_active"),
     path("admin-portal/production/queue/", sa.prod_queue, name="prod_queue"),
     path("admin-portal/production/history/", sa.prod_history, name="prod_history"),
+    path("admin-portal/production/<str:production_id>/delete/", sa.prod_order_delete,
+         name="prod_order_delete"),
     path("admin-portal/production/<str:production_id>/", sa.prod_order_detail,
          name="prod_order_detail"),
 
@@ -133,9 +162,16 @@ urlpatterns = [
 
     # ---- Operator ----------------------------------------------------
     path("operator/", operator.dashboard, name="op_dashboard"),
+    path("operator/unlock/", operator.unlock, name="op_unlock"),
     path("operator/documents/<str:doc_type>/", operator.documents, name="op_documents"),
     path("operator/<str:production_id>/", operator.product, name="op_product"),
     path("operator/<str:production_id>/components/", operator.components, name="op_components"),
+    path("operator/<str:production_id>/processes/", operator.process_list, name="op_processes"),
+    path("operator/<str:production_id>/processes/<str:process>/", operator.process_components,
+         name="op_process_components"),
+    # A welding stage is checked once, as an assembly.
+    path("operator/<str:production_id>/processes/<str:process>/stage/<int:sequence>/checksheet/",
+         operator.stage_checksheet, name="op_stage_checksheet"),
     path("operator/<str:production_id>/<str:part_number>/", operator.component_operations,
          name="op_operations"),
     path("operator/<str:production_id>/<str:part_number>/<str:process>/",

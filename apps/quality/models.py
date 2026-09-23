@@ -54,6 +54,11 @@ class Inspection(AuthoredModel, UUIDModel):
         "master_data.Operation", null=True, blank=True,
         on_delete=models.SET_NULL, related_name="inspections",
     )
+    stage = models.ForeignKey(
+        "master_data.OperationStage", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="inspections",
+        help_text="The welding stage checked, when the sheet covers a whole stage.",
+    )
     inspection_date = models.DateField(default=timezone.localdate, db_index=True)
     inspector = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,

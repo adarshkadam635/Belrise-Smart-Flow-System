@@ -49,6 +49,45 @@
         <textarea id="description" name="description" rows="3">{{ instance.description|default:form.description|default:'' }}</textarea></div>
       <div class="field"><label for="image">Product Image</label>
         <input type="file" id="image" name="image" accept="image/*"></div>
+
+      {% comment %}
+        Chosen here at registration, so the major part lands in the right
+        Painting tile of the process builder.
+      {% endcomment %}
+      <div class="field">
+        <label>Painting Process</label>
+        <div class="row" style="gap:18px;flex-wrap:wrap">
+          {% for op in painting_operations %}
+            <label class="row" style="gap:6px;font-weight:500;color:var(--ink-soft)">
+              <input type="checkbox" name="painting_operations" value="{{ op.pk }}"
+                     style="width:auto;height:auto"
+                     {% if op.pk|stringformat:"s" in chosen_painting %}checked{% endif %}>
+              {{ op.name }}
+            </label>
+          {% empty %}
+            <span class="t-xs t-muted">
+              No painting operations exist yet &mdash; run <code>manage.py seed_process_catalogue</code>.
+            </span>
+          {% endfor %}
+        </div>
+        <div class="t-xs t-muted" style="margin-top:4px">
+          Leave both unticked if the product is not painted. Tick both if it goes through
+          powder coating and CED.
+        </div>
+      </div>
+
+      <div class="field"><label for="pdi_image">PDI Reference Photo</label>
+        {% if instance.pdi_image %}
+          <div style="margin-bottom:8px">
+            <img src="{{ instance.pdi_image.url }}" alt="PDI reference"
+                 style="max-height:120px;border-radius:6px;border:1px solid var(--border)">
+          </div>
+        {% endif %}
+        <input type="file" id="pdi_image" name="pdi_image" accept="image/*">
+        <div class="t-xs t-muted" style="margin-top:4px">
+          Shown to the PDI inspector next to the checklist. Falls back to the product image.
+        </div>
+      </div>
       {% if instance %}
       <div class="field"><label class="row" style="font-weight:500;color:var(--ink-soft)">
         <input type="checkbox" name="is_active" style="width:auto;height:auto" {% if instance.is_active %}checked{% endif %}> Active</label></div>

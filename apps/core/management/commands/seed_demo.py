@@ -14,6 +14,7 @@ import random
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, OutputWrapper
 from django.db import transaction
 from django.utils import timezone
@@ -123,6 +124,9 @@ class Command(BaseCommand):
         machines = self._machines(processes, plant)
         operations = self._operations(processes)
         self._operation_stages(operations)
+        # The fixed skeleton the Master Data Admin builds on: Pressing's four
+        # operations, Painting's two coating lines and Welding's seven stages.
+        call_command("seed_process_catalogue", verbosity=0)
         materials = self._materials(suppliers)
         products = self._products(customers)
         components = self._components(products, processes, operations)
@@ -188,7 +192,8 @@ class Command(BaseCommand):
             ("DEPT-PRS", "Production - Pressing"),
             ("DEPT-WLD", "Production - Welding"),
             ("DEPT-PNT", "Production - Painting"),
-            ("DEPT-PDI", "PDI & Dispatch"),
+            ("DEPT-PDI", "PDI"),
+            ("DEPT-DSP", "Dispatch"),
             ("DEPT-QA", "Quality Assurance"),
             ("DEPT-MNT", "Maintenance"),
             ("DEPT-STR", "Stores"),
@@ -220,7 +225,8 @@ class Command(BaseCommand):
             RoleCode.PRESSING_SUB_ADMIN: "Pressing process supervisor.",
             RoleCode.WELDING_SUB_ADMIN: "Welding process supervisor.",
             RoleCode.PAINTING_SUB_ADMIN: "Painting process supervisor.",
-            RoleCode.PDI_SUB_ADMIN: "PDI, packing and dispatch supervisor.",
+            RoleCode.PDI_SUB_ADMIN: "Pre-dispatch inspection supervisor.",
+            RoleCode.DISPATCH_SUB_ADMIN: "Packing and dispatch supervisor.",
             RoleCode.MACHINE_USER: "Shop-floor operator executing assigned work.",
             RoleCode.QUALITY_USER: "Inspections, NCR, CAPA and quality gate overrides.",
             RoleCode.MAINTENANCE_USER: "Machine maintenance and breakdown response.",
@@ -250,13 +256,16 @@ class Command(BaseCommand):
             (ProcessCode.PAINTING, "Painting", 4, "DEPT-PNT",
              "Bringing Colour to Quality. Finishing for a Better Tomorrow.",
              "Finishing Today. A Brighter Tomorrow.", "#0E9F8E", False, True),
-            (ProcessCode.PDI, "PDI & Dispatch", 5, "DEPT-PDI",
+            (ProcessCode.PDI, "PDI", 5, "DEPT-PDI",
              "Ensure Quality Dispatch, Deliver Trust.",
              "Delivering Quality. Driving Tomorrow.", "#1D4ED8", False, False),
+            (ProcessCode.DISPATCH, "Dispatch", 6, "DEPT-DSP",
+             "Pack it Right, Ship it Right.",
+             "Delivering Quality. Driving Tomorrow.", "#7C3AED", False, False),
         ]
         processes = {}
         for code, name, seq, dept, greeting, tagline, colour, stages, consumables in rows:
-            label = "PDI" if code == ProcessCode.PDI else name
+            label = name
             processes[code], _ = Process.objects.update_or_create(
                 code=code,
                 defaults={

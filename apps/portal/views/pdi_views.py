@@ -35,6 +35,35 @@ def pdi_required(view):
     return role_required(*PDI_ROLES)(view)
 
 
+def pdi_checklist_for(product):
+    """
+    The PDI checklist the Master Data Admin built for this product.
+
+    Falls back to the generic list below only while a product has no checklist
+    of its own, so a new product is never left with a blank inspection screen.
+    """
+    from apps.core.constants import ProcessCode
+    from apps.master_data.models import Process
+    from apps.quality.services import checksheet_parameters
+
+    pdi_process = Process.objects.filter(code=ProcessCode.PDI).first()
+    rows = checksheet_parameters(
+        product=product,
+        operation=pdi_process.default_operation if pdi_process else None,
+        process=pdi_process, checksheet_only=True,
+    )
+    built = [
+        {
+            "parameter": row.name,
+            "specification": row.specification or row.limits_label,
+            "lower_limit": row.lower_limit,
+            "upper_limit": row.upper_limit,
+        }
+        for row in rows
+    ]
+    return built or [dict(item) for item in DEFAULT_PDI_CHECKLIST]
+
+
 DEFAULT_PDI_CHECKLIST = [
     {"parameter": "Dimension", "specification": "As per drawing"},
     {"parameter": "Surface Finish", "specification": "Ra ≤ 3.2"},
@@ -200,20 +229,22 @@ def pdi_inspection(request, pdi_id):
         pdi_id=pdi_id,
     )
     inspection = getattr(pdi, "inspection", None)
+    template = pdi_checklist_for(pdi.product)
 
     if request.method == "POST":
         from apps.pdi.services import submit_pdi_inspection
 
         rows = []
-        for index, item in enumerate(DEFAULT_PDI_CHECKLIST):
+        for index, item in enumerate(template):
             actual = request.POST.get(f"actual_{index}")
             if actual in (None, ""):
                 continue
+            # Limits come from the master checklist, never from the browser.
             rows.append({
-                "parameter": request.POST.get(f"parameter_{index}") or item["parameter"],
-                "specification": request.POST.get(f"spec_{index}") or item["specification"],
-                "lower_limit": request.POST.get(f"lower_{index}") or None,
-                "upper_limit": request.POST.get(f"upper_{index}") or None,
+                "parameter": item["parameter"],
+                "specification": item["specification"],
+                "lower_limit": item.get("lower_limit"),
+                "upper_limit": item.get("upper_limit"),
                 "actual_value": actual,
             })
         if not rows:
@@ -231,7 +262,7 @@ def pdi_inspection(request, pdi_id):
         existing = {i.parameter: i for i in inspection.items.all()}
 
     checklist = []
-    for index, item in enumerate(DEFAULT_PDI_CHECKLIST):
+    for index, item in enumerate(template):
         row = dict(item)
         row["index"] = index
         stored = existing.get(item["parameter"])

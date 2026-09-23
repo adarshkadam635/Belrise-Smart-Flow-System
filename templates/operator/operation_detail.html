@@ -1,12 +1,12 @@
-{% extends "operator/base.html" %}{% load icons budve %}
+{% extends "operator/base.html" %}{% load doc_preview icons budve %}
 {% block title %}{{ component.part_number }} &mdash; {{ process.name }}{% endblock %}
 {% block content %}
 <div class="crumbs">
   <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
   <a href="{% url 'portal:op_product' order.production_id %}">{{ order.production_id }}</a>
   <span class="sep">{% icon "chevron-right" 12 %}</span>
-  <a href="{% url 'portal:op_operations' order.production_id component.part_number %}">{{ component.part_number }}</a>
-  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">{{ process.name }}</span>
+  <a href="{% url 'portal:op_process_components' order.production_id process.slug %}">{{ process.name }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">{{ component.part_number }}</span>
 </div>
 
 <div class="grid grid-2">
@@ -44,22 +44,18 @@
       <div class="spacer"></div>
       <span class="badge badge-blue">{{ component.part_number }}</span></div>
     <div class="card-body">
-      <div class="doc-viewer" id="drawingBox">
-        {% if not show_drawing and co.part_image %}
-          <img id="drawingImg" src="{{ co.part_image.url }}" alt="{{ component.part_number }}" style="transition:transform .15s">
-        {% elif not show_drawing and component.image %}
-          <img id="drawingImg" src="{{ component.image.url }}" alt="{{ component.part_number }}" style="transition:transform .15s">
-        {% elif drawing and drawing.file %}
-          {% if drawing.extension == ".pdf" %}
-            <iframe src="{{ drawing.file.url }}" style="height:430px" title="{{ drawing.title }}"></iframe>
-          {% else %}
-            <img id="drawingImg" src="{{ drawing.file.url }}" alt="{{ drawing.title }}" style="transition:transform .15s">
-          {% endif %}
-        {% else %}
-          <div class="t-muted" style="text-align:center">{% icon "file-image" 30 %}
-            <div class="t-xs mt-14">No approved drawing is available for this operation.</div></div>
-        {% endif %}
-      </div>
+      {% if not show_drawing and co.part_image %}
+        <div class="doc-viewer" id="drawingImgBox">
+          <img id="drawingImg" src="{{ co.part_image.url }}" alt="{{ component.part_number }}" style="transition:transform .15s"></div>
+      {% elif not show_drawing and component.image %}
+        <div class="doc-viewer" id="drawingImgBox">
+          <img id="drawingImg" src="{{ component.image.url }}" alt="{{ component.part_number }}" style="transition:transform .15s"></div>
+      {% elif drawing and drawing.file %}
+        {% doc_preview drawing 430 "drawingImg" %}
+      {% else %}
+        <div class="doc-viewer" id="drawingImgBox"><div class="t-muted" style="text-align:center">{% icon "file-image" 30 %}
+          <div class="t-xs mt-14">No approved drawing is available for this operation.</div></div></div>
+      {% endif %}
       <div class="row mt-14" style="justify-content:center">
         <button class="btn btn-sm" type="button" onclick="zoomDrawing(0.2)">{% icon "zoom-in" 13 %} Zoom In</button>
         <button class="btn btn-sm" type="button" onclick="zoomDrawing(-0.2)">{% icon "zoom-out" 13 %} Zoom Out</button>

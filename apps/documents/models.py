@@ -110,6 +110,13 @@ class Document(ActivatableModel, AuthoredModel, UUIDModel):
     file_size = models.PositiveBigIntegerField(default=0)
     description = models.TextField(blank=True)
 
+    # Spreadsheets are converted to PDF for previewing (see
+    # apps.documents.services.ensure_pdf_preview).  ``preview_source`` is the
+    # stored file the PDF was made from, so a new upload is converted again.
+    preview_pdf = models.FileField(upload_to="documents/previews/%Y/%m/", blank=True, null=True)
+    preview_source = models.CharField(max_length=255, blank=True)
+    preview_error = models.CharField(max_length=255, blank=True)
+
     objects = DocumentQuerySet.as_manager()
 
     class Meta:
@@ -123,6 +130,10 @@ class Document(ActivatableModel, AuthoredModel, UUIDModel):
             self.file_name = os.path.basename(self.file.name)
             self.file_size = getattr(self.file, "size", 0) or 0
         super().save(*args, **kwargs)
+        if self.file and self.preview_source != self.file.name:
+            from .services import ensure_pdf_preview
+
+            ensure_pdf_preview(self)
 
     @property
     def extension(self) -> str:

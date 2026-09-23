@@ -20,14 +20,16 @@
         </div>
         <div class="field">
           <label for="customer">Customer</label>
-          <select id="customer" name="customer">
+          <select id="customer" name="customer" data-auto-fill>
             <option value="">Use product default</option>
             {% for c in customers %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}
           </select>
         </div>
         <div class="field">
           <label for="target_quantity">Target Quantity *</label>
-          <input type="number" id="target_quantity" name="target_quantity" min="1" required>
+          <input type="number" id="target_quantity" name="target_quantity" min="1" required
+                 data-auto-fill>
+          <div class="t-xs t-muted" data-uom-hint></div>
         </div>
         <div class="field">
           <label for="priority">Priority</label>
@@ -39,6 +41,35 @@
         <div class="field"><label for="batch_lot">Batch / Lot</label><input type="text" id="batch_lot" name="batch_lot" placeholder="LOT-001"></div>
       </div>
       <div class="field"><label for="remarks">Remarks</label><textarea id="remarks" name="remarks"></textarea></div>
+
+      {# Everything master data already knows, filled in the moment a product is picked. #}
+      <div class="card mb-14" data-md-panel hidden style="box-shadow:none;border-style:dashed">
+        <div class="card-head">{% icon "database" 15 %}<h3 style="font-size:13.5px">From Master Data</h3>
+          <div class="spacer"></div>
+          <span class="t-xs t-muted">Prefilled above &mdash; change anything you need to.</span>
+        </div>
+        <div class="card-body">
+          <div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap">
+            <img data-md-image alt="" hidden
+                 style="width:112px;height:84px;object-fit:contain;background:#F8FAFC;
+                        border:1px solid var(--line-soft);border-radius:8px">
+            <dl class="kv" style="flex:1;min-width:250px;margin:0">
+              <dt>Part Number</dt><dd data-md="part_number"></dd>
+              <dt>Drawing / Rev</dt><dd data-md="drawing"></dd>
+              <dt>Customer</dt><dd data-md="customer_name"></dd>
+              <dt>Painting</dt><dd data-md="painting"></dd>
+              <dt>Sub-Parts</dt><dd data-md="subparts"></dd>
+            </dl>
+            <div style="flex:1;min-width:230px">
+              <div class="t-xs t-muted" style="margin-bottom:5px">
+                Process Flow <span data-md="routing"></span>
+              </div>
+              <div data-md-steps class="stack" style="gap:4px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="hint-box mb-14">
         The Production ID is generated automatically (<code>PROD-&lt;year&gt;-&lt;nnnnn&gt;</code>) and the
         product's active routing is expanded into executable process steps.
@@ -50,4 +81,85 @@
     </form>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{{ product_defaults|json_script:"productDefaults" }}
+<script>
+(function () {
+  "use strict";
+  var DEFAULTS = JSON.parse(document.getElementById("productDefaults").textContent);
+  var select = document.getElementById("product");
+  var customer = document.getElementById("customer");
+  var target = document.getElementById("target_quantity");
+  var uomHint = document.querySelector("[data-uom-hint]");
+  var panel = document.querySelector("[data-md-panel]");
+  var image = document.querySelector("[data-md-image]");
+  var stepBox = document.querySelector("[data-md-steps]");
+  if (!select || !panel) { return; }
+
+  // A field stops auto-filling once the user has typed over it, so master data
+  // never overwrites a deliberate choice.
+  var applied = {};
+  document.querySelectorAll("[data-auto-fill]").forEach(function (el) {
+    el.addEventListener("input", function () { markTouched(el); });
+    el.addEventListener("change", function () { markTouched(el); });
+  });
+  function markTouched(el) {
+    if (el.dataset.filling === "1") { return; }
+    el.dataset.touched = el.value === (applied[el.id] || "") ? "" : "1";
+  }
+  function fill(el, value) {
+    if (el.dataset.touched === "1") { return; }
+    el.dataset.filling = "1";
+    el.value = value;
+    applied[el.id] = value;
+    delete el.dataset.filling;
+  }
+
+  function text(key, value) {
+    var node = panel.querySelector('[data-md="' + key + '"]');
+    if (node) { node.textContent = value || "–"; }
+  }
+
+  select.addEventListener("change", function () {
+    var d = DEFAULTS[select.value];
+    if (!d) { panel.hidden = true; return; }
+
+    fill(customer, d.customer);
+    fill(target, d.target === "" ? "" : String(d.target));
+
+    uomHint.textContent = d.uom ? "Measured in " + d.uom : "";
+    text("part_number", d.part_number);
+    text("drawing", d.drawing_number
+      ? d.drawing_number + (d.revision && d.revision !== "-" ? " · Rev " + d.revision : "")
+      : "");
+    text("customer_name", d.customer_name);
+    text("painting", d.painting);
+    text("subparts", d.subparts ? d.subparts + " registered" : "None yet");
+    text("routing", d.routing ? "· " + d.routing : "");
+
+    if (d.image) { image.src = d.image; image.hidden = false; }
+    else { image.hidden = true; image.removeAttribute("src"); }
+
+    stepBox.innerHTML = "";
+    if (!d.steps.length) {
+      var warn = document.createElement("div");
+      warn.className = "t-xs";
+      warn.style.color = "var(--bad-fg)";
+      warn.textContent = "No active routing — this order will have no process steps.";
+      stepBox.appendChild(warn);
+      panel.hidden = false;
+      return;
+    }
+    d.steps.forEach(function (s) {
+      var row = document.createElement("div");
+      row.className = "t-xs";
+      row.textContent = s.no + ". " + s.process + (s.machine ? "  ·  " + s.machine : "");
+      stepBox.appendChild(row);
+    });
+    panel.hidden = false;
+  });
+})();
+</script>
 {% endblock %}

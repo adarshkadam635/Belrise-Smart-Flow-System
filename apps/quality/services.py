@@ -38,29 +38,46 @@ from .models import (
 # Tolerance master lookup
 # ==========================================================================
 def checksheet_parameters(*, component=None, operation=None, product=None, process=None,
-                          checksheet_only: bool = False):
+                          stage=None, checksheet_only: bool = False):
     """
     Resolve the tolerance rows for a context, most specific first.
 
-    Component+operation beats component, beats product, beats process - so a
-    drawing-specific tolerance always wins over the generic process default.
+    Sub-part + operation + welding stage beats sub-part + operation, beats
+    sub-part, beats product, beats process - so a drawing-specific tolerance
+    always wins over the generic process default.  A row that names a stage is
+    only ever returned for that stage.
     """
     base = QualityParameter.objects.filter(is_active=True)
     if checksheet_only:
         base = base.filter(is_checksheet=True)
 
-    for filters in (
-        {"component": component, "operation": operation},
-        {"component": component},
-        {"product": product, "operation": operation},
-        {"product": product},
-        {"operation": operation},
-        {"process": process},
-    ):
-        cleaned = {k: v for k, v in filters.items() if v is not None}
-        if not cleaned:
+    branches = []
+    if stage is not None:
+        branches.append({"component": component, "operation": operation, "stage": stage})
+        branches.append({"product": product, "operation": operation, "stage": stage})
+    branches += [
+        {"component": component, "operation": operation, "stage": None},
+        {"component": component, "stage": None},
+        {"product": product, "operation": operation, "stage": None},
+        {"product": product, "stage": None},
+        {"operation": operation, "stage": None},
+        {"process": process, "stage": None},
+    ]
+
+    for filters in branches:
+        scope = {k: v for k, v in filters.items() if k != "stage"}
+        # Every key a branch names must be supplied, otherwise the branch would
+        # silently widen: a missing sub-part would turn "this sub-part at this
+        # operation" into "every product's rows for this operation".
+        if not scope or any(v is None for v in scope.values()):
             continue
-        qs = base.filter(**cleaned).order_by("sequence", "id")
+        # A blank ``stage`` on the branch means "rows that name no stage",
+        # which is what keeps stage-specific rows out of the generic sheet.
+        if filters["stage"] is None:
+            scope["stage__isnull"] = True
+        else:
+            scope["stage"] = filters["stage"]
+        qs = base.filter(**scope).order_by("sequence", "id")
         if qs.exists():
             return qs
     return base.none()
@@ -78,6 +95,7 @@ def submit_inspection(
     process=None,
     component=None,
     operation=None,
+    stage=None,
     inspector=None,
     inspection_type: str = InspectionType.IN_PROCESS,
     sample_size: int = 0,
@@ -104,6 +122,7 @@ def submit_inspection(
         process=process or (production_process.process if production_process else None),
         component=component,
         operation=operation,
+        stage=stage,
         inspector=inspector,
         sample_size=sample_size,
         accepted_quantity=accepted_quantity,

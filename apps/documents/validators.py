@@ -6,7 +6,7 @@ import os
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-PREVIEWABLE = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt", ".csv"}
+from apps.documents.preview import PREVIEWABLE  # noqa: F401 - re-exported for models
 
 
 def validate_upload(file_obj):

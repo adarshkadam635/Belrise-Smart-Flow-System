@@ -1,0 +1,40 @@
+{% load icons %}{# Shared document preview - see apps/documents/preview.py #}
+<div class="doc-viewer{% if preview.kind == 'word' or preview.kind == 'text' %} doc-viewer-flow{% endif %}"{% if img_id %} id="{{ img_id }}Box"{% endif %}>
+{% if not doc or not doc.file %}
+  <div class="t-muted">No file attached.</div>
+{% elif preview.kind == "pdf" %}
+  <iframe src="{{ doc.file.url }}" style="height:{{ height }}px;max-height:none" title="{{ doc.title }}"></iframe>
+{% elif preview.kind == "image" %}
+  <img src="{{ doc.file.url }}" alt="{{ doc.title }}"{% if img_id %} id="{{ img_id }}" style="transition:transform .15s"{% endif %}>
+{% elif preview.kind == "sheet" %}
+  {# Converted to PDF on upload, so the whole sheet shows - nothing cut. #}
+  <div class="doc-sheet-pdf">
+    <iframe src="{{ preview.pdf_url }}#view=FitH" style="height:{{ height }}px;max-height:none" title="{{ doc.title }}"></iframe>
+    <div class="row mt-14" style="justify-content:center;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-sm" href="{{ preview.pdf_url }}" target="_blank" rel="noopener">{% icon "maximize" 13 %} Open Full Screen</a>
+      <a class="btn btn-sm" href="{{ preview.pdf_url }}" download>{% icon "download" 13 %} Download PDF</a>
+      <a class="btn btn-sm" href="{{ doc.file.url }}" download>{% icon "download" 13 %} Download {{ doc.extension|upper|slice:"1:" }}</a>
+    </div>
+  </div>
+{% elif preview.kind == "word" %}
+  <div class="doc-text" style="max-height:{{ height }}px">
+    {% for b in preview.blocks %}
+      {% if b.type == "heading" %}<h4>{{ b.text }}</h4>
+      {% elif b.type == "table" %}
+        <div class="doc-sheet" style="margin:8px 0"><table><tbody>
+          {% for row in b.rows %}<tr>{% for c in row %}<td>{{ c|linebreaksbr }}</td>{% endfor %}</tr>{% endfor %}
+        </tbody></table></div>
+      {% else %}<p>{{ b.text|linebreaksbr }}</p>{% endif %}
+    {% empty %}<div class="t-muted t-xs">This document has no text.</div>
+    {% endfor %}
+  </div>
+{% elif preview.kind == "text" %}
+  <pre class="doc-text" style="max-height:{{ height }}px">{{ preview.text }}</pre>
+{% else %}
+  <div style="text-align:center">{% icon "file-text" 34 %}
+    <div class="t-muted t-xs mt-14">{{ doc.file_name }}{% if doc.size_label %} ({{ doc.size_label }}){% endif %}<br>
+      {{ preview.error|default:"Preview is not available for this format &mdash; download to view." }}</div>
+    <a class="btn btn-sm mt-14" href="{{ doc.file.url }}" download>{% icon "download" 13 %} Download</a>
+  </div>
+{% endif %}
+</div>

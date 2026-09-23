@@ -3,7 +3,10 @@ Domain vocabulary for BUDVE SmartFlow.
 
 Terminology here is deliberate and mirrors the shop-floor language used in the
 BUDVE SmartFlow reference screens: "Production ID", "Sub Admin", "Bending",
-"PDI & Dispatch".  Do not genericise these labels.
+"PDI", "Dispatch".  Do not genericise these labels.
+
+PDI and Dispatch are two separate processes: PDI inspects the finished major
+part, Dispatch packs and ships it.
 """
 from django.db import models
 
@@ -13,7 +16,8 @@ class ProcessCode(models.TextChoices):
     PRESSING = "PRESSING", "Pressing"
     WELDING = "WELDING", "Welding"
     PAINTING = "PAINTING", "Painting"
-    PDI = "PDI", "PDI & Dispatch"
+    PDI = "PDI", "PDI"
+    DISPATCH = "DISPATCH", "Dispatch"
 
 
 #: Ordered manufacturing route used as the default routing sequence.
@@ -23,7 +27,29 @@ PROCESS_SEQUENCE = [
     ProcessCode.WELDING,
     ProcessCode.PAINTING,
     ProcessCode.PDI,
+    ProcessCode.DISPATCH,
 ]
+
+
+# ==========================================================================
+# The fixed process catalogue built by ``seed_process_catalogue``
+# ==========================================================================
+#: Pressing is executed as four named operations, always in this order.
+PRESSING_OPERATIONS = [
+    ("OP-PRS-BLANKING", "Blanking"),
+    ("OP-PRS-FORMING", "Forming"),
+    ("OP-PRS-PIERCING", "Piercing"),
+    ("OP-PRS-RESTRIKING", "Restriking"),
+]
+
+#: Painting is executed as one of two coating lines.
+PAINTING_OPERATIONS = [
+    ("OP-PNT-POWDER", "Powder Coating"),
+    ("OP-PNT-CED", "CED"),
+]
+
+#: Welding is stage-wise: seven process-level stages, renameable per plant.
+WELDING_STAGE_COUNT = 7
 
 
 class RoleCode(models.TextChoices):
@@ -33,7 +59,8 @@ class RoleCode(models.TextChoices):
     PRESSING_SUB_ADMIN = "PRESSING_SUB_ADMIN", "Pressing Sub Admin"
     WELDING_SUB_ADMIN = "WELDING_SUB_ADMIN", "Welding Sub Admin"
     PAINTING_SUB_ADMIN = "PAINTING_SUB_ADMIN", "Painting Sub Admin"
-    PDI_SUB_ADMIN = "PDI_SUB_ADMIN", "PDI & Dispatch Sub Admin"
+    PDI_SUB_ADMIN = "PDI_SUB_ADMIN", "PDI Sub Admin"
+    DISPATCH_SUB_ADMIN = "DISPATCH_SUB_ADMIN", "Dispatch Sub Admin"
     MACHINE_USER = "MACHINE_USER", "Machine User / Operator"
     QUALITY_USER = "QUALITY_USER", "Quality User"
     MAINTENANCE_USER = "MAINTENANCE_USER", "Maintenance User"
@@ -47,6 +74,7 @@ SUB_ADMIN_PROCESS = {
     RoleCode.WELDING_SUB_ADMIN: ProcessCode.WELDING,
     RoleCode.PAINTING_SUB_ADMIN: ProcessCode.PAINTING,
     RoleCode.PDI_SUB_ADMIN: ProcessCode.PDI,
+    RoleCode.DISPATCH_SUB_ADMIN: ProcessCode.DISPATCH,
 }
 
 

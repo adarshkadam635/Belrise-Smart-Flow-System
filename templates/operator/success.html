@@ -13,6 +13,7 @@
         <dt>Good Count</dt><dd>{{ count.good_quantity }}</dd>
         <dt>Input</dt><dd>{{ count.input_quantity }}</dd>
         <dt>Rework / Reject</dt><dd>{{ count.rework_quantity }} / {{ count.reject_quantity }}</dd>
+        <dt>Left at {{ process.name }}</dt><dd class="t-strong">{{ progress.pending_quantity }} of {{ progress.required_quantity }}</dd>
         <dt>Updated By</dt><dd>{{ count.operator.full_name|default:user.full_name }}</dd>
         <dt>Time</dt><dd>{{ count.created_at|date:"d M Y, h:i A" }}</dd>
       {% endif %}
@@ -21,7 +22,7 @@
       <a class="btn btn-primary" style="flex:1"
          href="{% url 'portal:op_counter' order.production_id component.part_number process.slug %}">Continue Production</a>
       <a class="btn" style="flex:1"
-         href="{% url 'portal:op_operations' order.production_id component.part_number %}">Back to Operations</a>
+         href="{% url 'portal:op_process_components' order.production_id process.slug %}">Back to {{ process.name }}</a>
     </div>
   </div>
 </div>

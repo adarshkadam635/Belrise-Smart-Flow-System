@@ -57,6 +57,8 @@ PATHS = {
     "menu": '<path d="M4 6h16M4 12h16M4 18h16"/>',
     "chevron-right": '<path d="m9 5 7 7-7 7"/>',
     "chevron-down": '<path d="m5 9 7 7 7-7"/>',
+    "chevron-up": '<path d="m5 15 7-7 7 7"/>',
+    "trash-2": '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
     "chevron-left": '<path d="m15 5-7 7 7 7"/>',
     "arrow-right": '<path d="M4 12h16"/><path d="m14 6 6 6-6 6"/>',
     "arrow-left": '<path d="M20 12H4"/><path d="m10 6-6 6 6 6"/>',

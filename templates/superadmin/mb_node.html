@@ -1,0 +1,258 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div>
+    <div class="page-title">{{ process.name }} &middot; {{ node_label }}</div>
+    <div class="page-sub">{{ product.product_code }} &middot; {{ product.name }}</div>
+  </div>
+  <a class="btn" href="{% url 'portal:mb_process' product.product_code process.slug %}">
+    {% icon "arrow-left" 15 %} Back
+  </a>
+</div>
+
+{% if major %}
+{# ---- The major part: Painting, PDI and Dispatch work on it directly ---- #}
+<div class="card mb-14">
+  <div class="card-head">{% icon "package" 16 %}<h3>Major Part</h3></div>
+  <div class="card-body">
+    {% if major_selected %}
+      <div class="row" style="gap:16px;align-items:flex-start">
+        {% if product.inspection_image %}
+          <img src="{{ product.inspection_image.url }}" alt="{{ product.name }}"
+               style="width:210px;height:160px;object-fit:contain;background:#F8FAFC;
+                      border:1px solid var(--line-soft);border-radius:8px">
+        {% else %}
+          <div class="comp-ph" style="width:210px;height:160px;margin:0">No photo yet</div>
+        {% endif %}
+        <div class="stack" style="flex:1">
+          <div class="comp-pn" style="font-size:15px">{{ product.product_code }} &middot; {{ product.name }}</div>
+          <div class="t-xs t-muted">Part Number {{ product.part_number|dash }} &middot;
+            Drawing {{ product.drawing_number|dash }} &middot; Rev {{ product.revision_label }}</div>
+          <div class="t-xs t-muted">Customer {{ product.customer.name|dash }}</div>
+
+          <div class="row" style="gap:8px;margin-top:10px">
+            <a class="btn btn-primary btn-sm" href="{{ checklist_url }}">
+              {% icon "clipboard-check" 15 %}
+              {% if process.code == 'PDI' %}PDI Checklist{% else %}{{ process.name }} Checklist{% endif %}
+            </a>
+            <a class="btn btn-sm" href="{% url 'portal:md_product_detail' product.product_code %}">
+              {% icon "file-text" 15 %} Documents
+            </a>
+          </div>
+
+          {% if can_edit_master %}
+          <form method="post" enctype="multipart/form-data"
+                action="{% url 'portal:mb_major_image' product.product_code process.slug node %}"
+                class="row" style="gap:8px;align-items:center;margin-top:12px">
+            {% csrf_token %}
+            <input type="file" name="pdi_image" accept="image/*" style="max-width:260px">
+            <button class="btn btn-sm" type="submit">{% icon "upload" 14 %} Paste Photo</button>
+            {% if product.pdi_image %}
+              <button class="btn btn-sm btn-danger" type="submit" name="action" value="clear">Remove</button>
+            {% endif %}
+          </form>
+          <div class="t-xs t-muted">The inspector sees this photo beside the checklist.</div>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div class="empty">
+        {{ product.product_code }} was not registered for {{ node_label }}.
+        {% if can_edit_master %}
+          <a href="{% url 'portal:md_product_edit' product.product_code %}">Change the painting option</a>
+          on the product registration form to route it here.
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if stage %}
+{# ---- One checksheet for the whole stage ---- #}
+<div class="card mb-14">
+  <div class="card-head">{% icon "clipboard-check" 16 %}<h3>Stage Checksheet &middot; {{ node_label }}</h3>
+    <div class="spacer"></div>
+    {% if stage_rows %}
+      <span class="badge badge-green">{{ stage_rows }} row{{ stage_rows|pluralize }}</span>
+    {% else %}
+      <span class="badge badge-slate">Not built yet</span>
+    {% endif %}
+  </div>
+  <div class="card-body row" style="gap:16px;align-items:center;flex-wrap:wrap">
+    <div class="t-xs t-muted" style="flex:1;min-width:260px">
+      {{ node_label }} is checked once, as a welded assembly &mdash; the parts going
+      into it do not carry checksheets of their own.
+    </div>
+    <a class="btn btn-primary btn-sm" href="{{ checklist_url }}">
+      {% icon "clipboard-check" 15 %} Build Stage Checksheet
+    </a>
+  </div>
+</div>
+
+{# ---- What the parts look like once welded together at this stage ---- #}
+<div class="card mb-14">
+  <div class="card-head">{% icon "flame" 16 %}<h3>After Welding &middot; {{ node_label }}</h3></div>
+  <div class="card-body">
+    <div class="row" style="gap:16px;align-items:flex-start">
+      {% if assembly.image %}
+        <img src="{{ assembly.image.url }}" alt="Welded assembly at {{ node_label }}"
+             style="width:240px;height:170px;object-fit:contain;background:#F8FAFC;
+                    border:1px solid var(--line-soft);border-radius:8px">
+      {% else %}
+        <div class="comp-ph" style="width:240px;height:170px;margin:0">No assembly photo yet</div>
+      {% endif %}
+      <div class="stack" style="flex:1">
+        <div class="t-xs t-muted">
+          The welder sees this beside the parts going into {{ node_label }}, so they
+          know what the joined assembly should look like when the stage is done.
+        </div>
+        {% if assembly.notes %}<div class="t-strong">{{ assembly.notes }}</div>{% endif %}
+        {% if can_edit_master %}
+        <form method="post" enctype="multipart/form-data"
+              action="{% url 'portal:mb_stage_assembly' product.product_code process.slug node %}"
+              class="stack" style="gap:8px;margin-top:8px">
+          {% csrf_token %}
+          <input type="file" name="image" accept="image/*" style="max-width:280px">
+          <input type="text" name="notes" maxlength="300" placeholder="Notes for the welder (optional)"
+                 value="{{ assembly.notes|default:'' }}" style="max-width:420px">
+          <div class="row" style="gap:8px">
+            <button class="btn btn-sm btn-primary" type="submit">{% icon "upload" 14 %} Save</button>
+            {% if assembly.image %}
+              <button class="btn btn-sm btn-danger" type="submit" name="action" value="clear">Remove Photo</button>
+            {% endif %}
+          </div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ---- Sub-parts booked on this node ---- #}
+<div class="card mb-14">
+  <div class="card-head">{% icon "puzzle" 16 %}
+    <h3>{% if stage %}Parts Welded Together{% else %}Sub-Parts{% endif %} &middot; {{ node_label }}</h3></div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr>
+        <th style="width:72px">Image</th>
+        <th>Part Number</th><th>Sub-Part</th><th class="num">Qty/Assy</th>
+        <th>Material</th>{% if not stage %}<th>Checksheet</th>{% endif %}<th></th>
+      </tr></thead>
+      <tbody>
+      {% for b in booked %}
+        <tr>
+          <td>
+            {% if b.component.image %}
+              <img src="{{ b.component.image.url }}" alt="{{ b.component.part_number }}"
+                   style="width:56px;height:44px;object-fit:contain;background:#F8FAFC;
+                          border:1px solid var(--line-soft);border-radius:6px">
+            {% else %}
+              <div class="comp-ph" style="width:56px;height:44px;margin:0;font-size:9px">None</div>
+            {% endif %}
+          </td>
+          <td class="mono t-strong">{{ b.component.part_number }}</td>
+          <td>{{ b.component.name }}</td>
+          <td class="num">{{ b.component.quantity_per_assembly }}</td>
+          <td class="t-xs t-muted">{{ b.component.material|dash }}</td>
+          {# A welding stage is checked as one assembly, so its parts carry no
+             checksheet of their own. #}
+          {% if not stage %}
+          <td>
+            <a class="btn btn-sm" href="{% url 'portal:mb_checksheet' b.pk %}">
+              {% icon "clipboard-check" 14 %} Checksheet
+            </a>
+          </td>
+          {% endif %}
+          <td class="num">
+            <a class="btn btn-sm" href="{% url 'portal:md_component_detail' b.component.pk %}">Open</a>
+            {% if can_edit_master %}
+            <form method="post" style="display:inline"
+                  action="{% url 'portal:mb_node_action' product.product_code process.slug node %}">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="detach">
+              <input type="hidden" name="booking" value="{{ b.pk }}">
+              <button class="btn btn-sm btn-danger" type="submit"
+                      onclick="return confirm('Remove {{ b.component.part_number }} from {{ node_label }}?')">
+                {% icon "trash-2" 14 %}
+              </button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="{% if stage %}6{% else %}7{% endif %}"><div class="empty">
+          {% if stage %}No parts are welded together at {{ node_label }} yet.
+          {% else %}No sub-parts added to {{ node_label }} yet.{% endif %}
+        </div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_edit_master %}
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-head">{% icon "plus" 16 %}<h3>Add a New Sub-Part</h3></div>
+    <div class="card-body">
+      <form method="post" enctype="multipart/form-data"
+            action="{% url 'portal:mb_node_action' product.product_code process.slug node %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <div class="grid grid-2">
+          <div class="field"><label for="part_number">Part Number *</label>
+            <input type="text" id="part_number" name="part_number" required maxlength="40" autocapitalize="characters"></div>
+          <div class="field"><label for="name">Sub-Part Name *</label>
+            <input type="text" id="name" name="name" required maxlength="150"></div>
+          <div class="field"><label for="quantity_per_assembly">Qty per Assembly</label>
+            <input type="number" min="1" id="quantity_per_assembly" name="quantity_per_assembly" value="1"></div>
+          <div class="field"><label for="material">Material</label>
+            <input type="text" id="material" name="material" maxlength="120"></div>
+        </div>
+        <div class="field"><label for="dimensions">Dimensions</label>
+          <input type="text" id="dimensions" name="dimensions" maxlength="200"></div>
+        <div class="field"><label for="image">Sub-Part Image</label>
+          <input type="file" id="image" name="image" accept="image/*"></div>
+        <div class="row end">
+          <button class="btn btn-primary" type="submit">Add to {{ node_label }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "list-tree" 16 %}<h3>Book an Existing Sub-Part</h3></div>
+    <div class="card-body">
+      <div class="t-xs t-muted mb-14">
+        A sub-part already registered under {{ product.product_code }} can run through
+        more than one process. Book it here instead of creating it twice.
+      </div>
+      {% if available %}
+      <form method="post" action="{% url 'portal:mb_node_action' product.product_code process.slug node %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="attach">
+        <div class="field"><label for="component">Sub-Part</label>
+          <select id="component" name="component" required>
+            <option value="">-- Select a sub-part --</option>
+            {% for c in available %}
+              <option value="{{ c.pk }}">{{ c.part_number }} &ndash; {{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row end">
+          <button class="btn" type="submit">Book on {{ node_label }}</button>
+        </div>
+      </form>
+      {% else %}
+        <div class="empty">Every sub-part of this product is already booked here.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

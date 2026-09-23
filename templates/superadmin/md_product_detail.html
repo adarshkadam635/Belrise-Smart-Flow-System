@@ -117,4 +117,63 @@
     </div>
   </div>
 </div>
+
+{% if can_edit_master %}
+<div class="card mt-14" style="border-color:var(--bad-fg)">
+  <div class="card-head">{% icon "alert-triangle" 16 %}<h3>Danger Zone</h3></div>
+  <div class="card-body">
+    <div class="row" style="gap:24px;align-items:flex-start;flex-wrap:wrap">
+
+      <div class="stack" style="flex:1;min-width:260px">
+        <div class="t-strong">{% if product.is_active %}Deactivate{% else %}Reactivate{% endif %} this product</div>
+        <div class="t-xs t-muted">
+          {% if product.is_active %}
+            Takes {{ product.product_code }} out of use for new orders while keeping
+            every record it already has. This is the reversible option.
+          {% else %}
+            {{ product.product_code }} is inactive. Reactivate it to use it again.
+          {% endif %}
+        </div>
+        <form method="post" action="{% url 'portal:md_product_deactivate' product.product_code %}"
+              style="margin-top:8px">
+          {% csrf_token %}
+          <button class="btn btn-sm" type="submit">
+            {% if product.is_active %}{% icon "eye-off" 14 %} Deactivate
+            {% else %}{% icon "eye" 14 %} Reactivate{% endif %}
+          </button>
+        </form>
+      </div>
+
+      <div class="stack" style="flex:1;min-width:300px">
+        <div class="t-strong">Delete this product</div>
+        {% if delete_blockers %}
+          <div class="alert alert-warn" style="margin-top:6px">
+            {{ product.product_code }} cannot be deleted &mdash; it still has
+            {% for b in delete_blockers %}{{ b }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+            Deactivate it instead; its manufacturing history has to be kept.
+          </div>
+        {% else %}
+          <div class="t-xs t-muted">
+            Permanent. This also removes
+            {% if delete_cascade %}
+              {% for c in delete_cascade %}{{ c }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+            {% else %}nothing else &mdash; nothing is attached to this product yet.{% endif %}
+          </div>
+          <form method="post" action="{% url 'portal:md_product_delete' product.product_code %}"
+                class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"
+                onsubmit="return confirm('Delete {{ product.product_code }} permanently?')">
+            {% csrf_token %}
+            <input type="text" name="confirm" required autocomplete="off"
+                   placeholder="Type {{ product.product_code }}" style="max-width:220px"
+                   aria-label="Type the product code to confirm">
+            <button class="btn btn-sm btn-danger" type="submit">
+              {% icon "trash-2" 14 %} Delete Product</button>
+          </form>
+        {% endif %}
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

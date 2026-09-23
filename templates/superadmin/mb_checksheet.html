@@ -1,0 +1,121 @@
+{% extends "base.html" %}{% load icons budve %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head">
+  <div>
+    <div class="page-title">
+      {% if is_stage %}Stage Checksheet
+      {% elif is_major %}{{ process.name }} Checklist
+      {% else %}Checksheet{% endif %}
+    </div>
+    <div class="page-sub">{{ subject }} &mdash; {{ context_label }}</div>
+  </div>
+  <a class="btn" href="{% url 'portal:mb_process' product.product_code process.slug %}">
+    {% icon "arrow-left" 15 %} Back
+  </a>
+</div>
+
+<div class="alert alert-info mb-14">
+  {% if is_stage %}
+    One checksheet covers this whole welding stage &mdash; the parts joined here do
+    not carry checksheets of their own. PASS / FAIL is decided from the limits
+    below, never from the browser.
+  {% elif is_major %}
+    These rows are what the inspector fills in for the major part. PASS / FAIL is
+    decided from the limits below, never from the browser.
+  {% else %}
+    This checksheet belongs to this sub-part at this operation only &mdash; every
+    sub-part can have a different one.
+  {% endif %}
+  Leave a limit blank for a one-sided or purely visual check.
+</div>
+
+<div class="card mb-14">
+  <div class="card-head">{% icon "clipboard-check" 16 %}<h3>Checksheet Rows</h3></div>
+  {% if rows %}
+  {# The action comes from whichever button is clicked, never from a hidden field. #}
+  <form method="post">
+    {% csrf_token %}
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr>
+          <th style="width:60px">Seq</th><th>Parameter</th><th>Specification</th>
+          <th style="width:110px">Lower</th><th style="width:110px">Upper</th>
+          <th style="width:90px">UOM</th><th style="width:80px">Critical</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><input type="number" min="1" name="row_{{ r.pk }}_sequence" value="{{ r.sequence }}"></td>
+            <td><input type="text" name="row_{{ r.pk }}_name" value="{{ r.name }}" maxlength="120" required></td>
+            <td><input type="text" name="row_{{ r.pk }}_specification" value="{{ r.specification }}" maxlength="120"></td>
+            <td><input type="text" name="row_{{ r.pk }}_lower_limit"
+                       value="{% if r.lower_limit is not None %}{{ r.lower_limit }}{% endif %}"></td>
+            <td><input type="text" name="row_{{ r.pk }}_upper_limit"
+                       value="{% if r.upper_limit is not None %}{{ r.upper_limit }}{% endif %}"></td>
+            <td><input type="text" name="row_{{ r.pk }}_uom" value="{{ r.uom }}" maxlength="20"></td>
+            <td style="text-align:center">
+              <input type="checkbox" name="row_{{ r.pk }}_is_critical" style="width:auto;height:auto"
+                     {% if r.is_critical %}checked{% endif %}>
+            </td>
+            <td class="num">
+              {% if can_edit_master %}
+              <button class="btn btn-sm btn-danger" type="submit" name="action" value="delete"
+                      formnovalidate onclick="this.form.row.value='{{ r.pk }}'">
+                {% icon "trash-2" 14 %}
+              </button>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <input type="hidden" name="row" value="">
+    {% if can_edit_master %}
+    <div class="card-foot row end">
+      <button class="btn btn-primary" type="submit" name="action" value="save">Save Checksheet</button>
+    </div>
+    {% endif %}
+  </form>
+  {% else %}
+    <div class="card-body"><div class="empty">
+      No checksheet rows yet. Add the first one below &mdash; this sub-part will have
+      no checksheet until you do.
+    </div></div>
+  {% endif %}
+</div>
+
+{% if can_edit_master %}
+<div class="card">
+  <div class="card-head">{% icon "plus" 16 %}<h3>Add a Row</h3></div>
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add">
+      <div class="grid grid-2">
+        <div class="field"><label for="name">Parameter *</label>
+          <input type="text" id="name" name="name" required maxlength="120"
+                 placeholder="e.g. Bend Angle"></div>
+        <div class="field"><label for="specification">Specification</label>
+          <input type="text" id="specification" name="specification" maxlength="120"
+                 placeholder="e.g. 90&deg; &plusmn; 1&deg;"></div>
+        <div class="field"><label for="lower_limit">Lower Limit</label>
+          <input type="text" id="lower_limit" name="lower_limit" placeholder="blank = no lower limit"></div>
+        <div class="field"><label for="upper_limit">Upper Limit</label>
+          <input type="text" id="upper_limit" name="upper_limit" placeholder="blank = no upper limit"></div>
+        <div class="field"><label for="uom">UOM</label>
+          <input type="text" id="uom" name="uom" maxlength="20" placeholder="mm, deg, &micro;m"></div>
+        <div class="field"><label class="row" style="font-weight:500;color:var(--ink-soft)">
+          <input type="checkbox" name="is_critical" style="width:auto;height:auto"> Critical characteristic</label>
+        </div>
+      </div>
+      <div class="row end">
+        <button class="btn btn-primary" type="submit">Add Row</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -27,7 +27,7 @@
           {% for p in processes %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></div>
       </div>
       <div class="field"><label for="file">File</label><input type="file" id="file" name="file">
-        <div class="help">Permitted: PDF, images, Excel, CSV, Word, DWG/DXF. Maximum 25 MB.</div></div>
+        <div class="help">Permitted: PDF, images, Excel, CSV, Word, text, DWG/DXF. Maximum 25 MB. PDF, images, Excel, CSV, Word (.docx) and text files preview in the browser.</div></div>
       <div class="field"><label for="description">Description</label><textarea id="description" name="description"></textarea></div>
       <div class="hint-box mb-14">New documents are created as <strong>Draft</strong>. They become visible to operators
         only after an authorised user approves them and the effective date has passed.</div>

@@ -90,6 +90,17 @@ class Process(ActivatableModel, AuthoredModel):
     tracks_consumables = models.BooleanField(
         default=False, help_text="Records paint / chemical consumption (Painting)."
     )
+    default_operation = models.ForeignKey(
+        "Operation", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="default_for_processes",
+        help_text="Operation a sub-part is booked against when the process is "
+                  "not subdivided into operations (Bending, Welding, PDI, Dispatch).",
+    )
+    builds_major_part = models.BooleanField(
+        default=False,
+        help_text="Works on the finished major product rather than sub-parts "
+                  "(Painting, PDI, Dispatch).",
+    )
 
     class Meta:
         ordering = ["sequence"]
@@ -109,6 +120,23 @@ class Process(ActivatableModel, AuthoredModel):
     @property
     def supervisor_label(self) -> str:
         return f"{self.name} {self.supervisor_title}"
+
+    @property
+    def stage_list(self):
+        """The process-wide stages (Welding's seven), in order."""
+        return self.stages.filter(operation__isnull=True, is_active=True).order_by("sequence")
+
+    @property
+    def operation_list(self):
+        """
+        The operations this process is subdivided into in the builder.
+
+        Only catalogue steps count: a process may carry any number of other
+        routable operations without turning into a menu.
+        """
+        return self.operations.filter(
+            is_active=True, is_process_step=True
+        ).order_by("sequence", "code")
 
 
 class Machine(ActivatableModel, AuthoredModel, UUIDModel):
@@ -158,6 +186,12 @@ class Operation(ActivatableModel, AuthoredModel):
     )
     description = models.TextField(blank=True)
     sequence = models.PositiveIntegerField(default=1)
+    is_process_step = models.BooleanField(
+        default=False,
+        help_text="Shown as a tile in the process builder (Pressing's four "
+                  "operations, Painting's two coating lines).  Other operations "
+                  "are still routable, they just do not subdivide the process.",
+    )
 
     class Meta:
         ordering = ["process__sequence", "sequence", "code"]
@@ -168,12 +202,22 @@ class Operation(ActivatableModel, AuthoredModel):
 
 class OperationStage(ActivatableModel, AuthoredModel):
     """
-    Multi-stage operations (Welding: Fixture & Tack -> Main Weld -> Cleaning &
-    Visual -> Final Inspection).  A stage cannot be completed out of sequence
-    unless an authorised user records an override.
+    A stage of multi-stage work.
+
+    A stage hangs off *either* a single operation (that operation's own
+    sub-steps) *or* off a whole process, which is how Welding is run: the
+    process owns seven stages and every welded sub-part is booked against the
+    stage it belongs to.  A stage cannot be completed out of sequence unless an
+    authorised user records an override.
     """
 
-    operation = models.ForeignKey(Operation, on_delete=models.CASCADE, related_name="stages")
+    operation = models.ForeignKey(
+        Operation, null=True, blank=True, on_delete=models.CASCADE, related_name="stages"
+    )
+    process = models.ForeignKey(
+        Process, null=True, blank=True, on_delete=models.CASCADE, related_name="stages",
+        help_text="Set instead of an operation for process-wide stages (Welding).",
+    )
     sequence = models.PositiveIntegerField()
     name = models.CharField(max_length=120)
     instructions = models.TextField(blank=True)
@@ -186,13 +230,31 @@ class OperationStage(ActivatableModel, AuthoredModel):
     expected_result = models.CharField(max_length=200, blank=True)
 
     class Meta:
-        ordering = ["operation", "sequence"]
+        ordering = ["process", "operation", "sequence"]
         constraints = [
-            models.UniqueConstraint(fields=["operation", "sequence"], name="uniq_stage_sequence")
+            models.UniqueConstraint(
+                fields=["operation", "sequence"], name="uniq_stage_sequence",
+                condition=models.Q(operation__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["process", "sequence"], name="uniq_process_stage_sequence",
+                condition=models.Q(operation__isnull=True),
+            ),
         ]
 
     def __str__(self) -> str:
-        return f"{self.operation.code} / {self.sequence}. {self.name}"
+        return f"{self.owner_code} / {self.sequence}. {self.name}"
+
+    @property
+    def owner_code(self) -> str:
+        if self.operation_id:
+            return self.operation.code
+        return self.process.code if self.process_id else "-"
+
+    @property
+    def owning_process(self):
+        """The process this stage belongs to, however it is attached."""
+        return self.process or (self.operation.process if self.operation_id else None)
 
 
 # ==========================================================================
@@ -213,6 +275,16 @@ class Product(ActivatableModel, AuthoredModel, UUIDModel):
     image = models.ImageField(upload_to="products/", blank=True, null=True)
     description = models.TextField(blank=True)
     standard_target_qty = models.PositiveIntegerField(default=0)
+    painting_operations = models.ManyToManyField(
+        Operation, blank=True, related_name="painted_products",
+        limit_choices_to={"process__code": ProcessCode.PAINTING, "is_process_step": True},
+        help_text="Coating lines chosen when the product is registered "
+                  "(Powder Coating / CED).  Drives which Painting tile it appears under.",
+    )
+    pdi_image = models.ImageField(
+        upload_to="pdi/", blank=True, null=True,
+        help_text="Reference photo of the finished major part, shown to the PDI inspector.",
+    )
 
     class Meta:
         ordering = ["product_code"]
@@ -233,6 +305,16 @@ class Product(ActivatableModel, AuthoredModel, UUIDModel):
     @property
     def active_routing(self):
         return self.routings.filter(is_active=True).order_by("-effective_date").first()
+
+    @property
+    def painting_label(self) -> str:
+        names = [op.name for op in self.painting_operations.all()]
+        return " + ".join(names) if names else "Not painted"
+
+    @property
+    def inspection_image(self):
+        """The PDI photo, falling back to the product image."""
+        return self.pdi_image or self.image
 
 
 class ProductRevision(AuthoredModel):
@@ -301,6 +383,11 @@ class ComponentOperation(ActivatableModel, AuthoredModel):
     operation = models.ForeignKey(
         Operation, on_delete=models.PROTECT, related_name="component_operations"
     )
+    stage = models.ForeignKey(
+        OperationStage, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="component_operations",
+        help_text="Welding stage this sub-part is worked at; blank for single-stage processes.",
+    )
     sequence = models.PositiveIntegerField(default=1)
     machine = models.ForeignKey(
         Machine, null=True, blank=True, on_delete=models.SET_NULL,
@@ -321,13 +408,56 @@ class ComponentOperation(ActivatableModel, AuthoredModel):
     class Meta:
         ordering = ["component", "sequence"]
         constraints = [
+            # A sub-part is booked once per operation, or once per welding
+            # stage when the process runs stage-wise.
             models.UniqueConstraint(
-                fields=["component", "operation"], name="uniq_component_operation"
+                fields=["component", "operation"], name="uniq_component_operation",
+                condition=models.Q(stage__isnull=True),
+            ),
+            models.UniqueConstraint(
+                fields=["component", "operation", "stage"], name="uniq_component_operation_stage",
+                condition=models.Q(stage__isnull=False),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        if self.stage_id:
+            return f"{self.component.part_number} / {self.operation.name} / {self.stage.name}"
+        return f"{self.component.part_number} / {self.operation.name}"
+
+
+class StageAssembly(AuthoredModel):
+    """
+    What the parts welded together at one stage look like once joined.
+
+    The seven welding stages are shared by every product, but the assembly that
+    comes out of a stage is product-specific - so the reference photo the
+    welder works to lives here, against the pair.
+    """
+
+    product = models.ForeignKey(
+        Product, on_delete=models.CASCADE, related_name="stage_assemblies"
+    )
+    stage = models.ForeignKey(
+        OperationStage, on_delete=models.CASCADE, related_name="assemblies"
+    )
+    image = models.ImageField(
+        upload_to="stages/assembly/", blank=True, null=True,
+        help_text="How the welded parts should look after this stage.",
+    )
+    notes = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["product", "stage__sequence"]
+        verbose_name_plural = "Stage assemblies"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "stage"], name="uniq_stage_assembly"
             )
         ]
 
     def __str__(self) -> str:
-        return f"{self.component.part_number} / {self.operation.name}"
+        return f"{self.product.product_code} / {self.stage.name}"
 
 
 class ProcessInstruction(models.Model):
@@ -532,6 +662,11 @@ class QualityParameter(ActivatableModel, AuthoredModel):
     operation = models.ForeignKey(
         Operation, null=True, blank=True, on_delete=models.CASCADE,
         related_name="quality_parameters",
+    )
+    stage = models.ForeignKey(
+        OperationStage, null=True, blank=True, on_delete=models.CASCADE,
+        related_name="quality_parameters",
+        help_text="Narrows the row to one welding stage; blank applies to every stage.",
     )
     specification = models.CharField(max_length=120, blank=True)
     lower_limit = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)

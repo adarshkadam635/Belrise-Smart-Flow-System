@@ -1,0 +1,96 @@
+{% extends "operator/base.html" %}{% load icons budve %}
+{% block title %}{{ stage.name }} Checksheet{% endblock %}
+{% block content %}
+<div class="crumbs">
+  <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_product' order.production_id %}">{{ order.production_id }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span>
+  <a href="{% url 'portal:op_process_components' order.production_id process.slug %}">{{ process.name }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">{{ stage.name }}</span>
+</div>
+
+<div class="card mb-14">
+  <div class="card-head">{% icon "flame" 16 %}<h3>{{ stage.name }}</h3>
+    <div class="spacer"></div>
+    <span class="t-xs t-muted">{{ parts|length }} part{{ parts|length|pluralize }} welded together</span>
+  </div>
+  <div class="card-body">
+    {% if stage.instructions %}<div class="hint-box mb-14">{{ stage.instructions }}</div>{% endif %}
+    <div class="row" style="gap:14px;align-items:flex-start;flex-wrap:wrap">
+      <div style="flex:1;min-width:240px">
+        <div class="t-xs t-muted" style="margin-bottom:6px">Parts going in</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          {% for p in parts %}
+            <div style="text-align:center;width:88px">
+              {% if p.image %}
+                <img src="{{ p.image.url }}" alt="{{ p.part_number }}"
+                     style="width:88px;height:62px;object-fit:contain;background:#F8FAFC;
+                            border:1px solid var(--line-soft);border-radius:6px">
+              {% else %}
+                <div class="comp-ph" style="width:88px;height:62px;margin:0">{% icon "package" 20 %}</div>
+              {% endif %}
+              <div class="t-xs t-strong" style="margin-top:3px">{{ p.part_number }}</div>
+            </div>
+          {% empty %}
+            <div class="t-xs t-muted">No parts booked on this stage.</div>
+          {% endfor %}
+        </div>
+      </div>
+      <div style="min-width:220px">
+        <div class="t-xs t-muted" style="margin-bottom:6px">After welding</div>
+        {% if assembly.image %}
+          <img src="{{ assembly.image.url }}" alt="After welding"
+               style="width:220px;height:158px;object-fit:contain;background:#F8FAFC;
+                      border:1px solid var(--line-soft);border-radius:8px">
+        {% else %}
+          <div class="comp-ph" style="width:220px;height:158px;margin:0">No assembly photo</div>
+        {% endif %}
+        {% if assembly.notes %}<div class="t-xs" style="margin-top:5px">{{ assembly.notes }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card" data-checksheet>
+  <div class="card-head">{% icon "clipboard-check" 16 %}<h3>Stage Checksheet</h3>
+    <div class="spacer"></div>
+    <span class="t-xs t-muted">{{ order.production_id }} &middot; {{ stage.name }}</span>
+  </div>
+  <div class="card-body">
+    {% if parameters %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th class="num">#</th><th>Parameter</th><th>Specification</th>
+          <th>Limits</th><th class="num">Actual</th></tr></thead>
+        <tbody>
+          {% for p in parameters %}
+          <tr>
+            <td class="num">{{ forloop.counter }}</td>
+            <td class="t-strong">{{ p.name }}
+              {% if p.is_critical %}<span class="badge badge-red">Critical</span>{% endif %}</td>
+            <td>{{ p.specification|dash }}</td>
+            <td class="t-xs t-muted">{{ p.limits_label }} {{ p.uom }}</td>
+            <td class="num"><input type="text" name="actual_{{ p.pk }}"
+                   style="height:32px;text-align:right" inputmode="decimal"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      <div class="field mt-14"><label for="remark">Remarks</label>
+        <input type="text" id="remark" name="remark" placeholder="Optional"></div>
+      <div class="row end">
+        <button class="btn btn-primary btn-lg" type="submit">Submit {{ stage.name }} Checksheet</button>
+      </div>
+      <div class="help mt-14" style="text-align:center">
+        PASS / FAIL is decided on the server from the limits above.
+      </div>
+    </form>
+    {% else %}
+      <div class="empty"><div class="big">No checksheet for this stage</div>
+        Ask your Master Data Admin to build the {{ stage.name }} checksheet
+        for {{ order.product.product_code }}.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

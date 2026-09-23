@@ -1,24 +1,39 @@
 {% extends "operator/base.html" %}{% load icons budve %}
 {% block title %}Production Counter{% endblock %}
 {% block content %}
+<div class="lock-banner" data-lock-banner>
+  {% icon "lock" 15 %}
+  <span>This screen is locked. Submit the count, or ask a supervisor for the
+        6-digit code to leave.</span>
+</div>
+
 <div class="crumbs">
   <a href="{% url 'portal:op_dashboard' %}">Home</a><span class="sep">{% icon "chevron-right" 12 %}</span>
   <a href="{% url 'portal:op_product' order.production_id %}">{{ order.production_id }}</a>
   <span class="sep">{% icon "chevron-right" 12 %}</span>
-  <a href="{% url 'portal:op_operations' order.production_id component.part_number %}">{{ component.part_number }}</a>
-  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">{{ process.name }}</span>
+  <a href="{% url 'portal:op_process_components' order.production_id process.slug %}">{{ process.name }}</a>
+  <span class="sep">{% icon "chevron-right" 12 %}</span><span class="current">{{ component.part_number }}</span>
 </div>
 
 <div class="card" data-counter style="max-width:760px;margin:0 auto">
   <div class="card-head">{% icon "calculator" 16 %}<h3>Production Counter</h3>
     <div class="spacer"></div><span class="t-xs t-muted">{{ component.part_number }} &middot; {{ process.name }}</span></div>
   <div class="card-body">
+    <div class="row mb-14" style="gap:18px;justify-content:center">
+      <span class="t-xs">Required <b>{{ progress.required_quantity }}</b></span>
+      <span class="t-xs">Completed <b>{{ progress.completed_quantity }}</b></span>
+      <span class="t-xs">Left <b>{{ progress.pending_quantity }}</b></span>
+    </div>
+    {% if not progress.pending_quantity %}
+      <div class="alert alert-ok mb-14">All {{ progress.required_quantity }} pieces of
+        {{ component.part_number }} are done at {{ process.name }}.</div>
+    {% endif %}
     <form method="post">
       {% csrf_token %}
 
       <div class="counter-grid mb-14">
         <div class="counter-tile ct-input"><div class="l">Input</div>
-          <input type="number" min="0" name="input_quantity" data-count="input" value="100"
+          <input type="number" min="0" max="{{ progress.pending_quantity }}" name="input_quantity" data-count="input" value="{{ progress.pending_quantity }}"
                  style="text-align:center;font-size:24px;font-weight:760;border:none;background:transparent;color:inherit"></div>
         <div class="counter-tile ct-good"><div class="l">Good</div>
           <div class="v" data-mirror="good">0</div>
@@ -30,7 +45,7 @@
           <input type="number" min="0" name="reject_quantity" data-count="reject" value="0"
                  style="text-align:center;font-size:24px;font-weight:760;border:none;background:transparent;color:inherit"></div>
         <div class="counter-tile ct-pending"><div class="l">Pending</div>
-          <input type="number" min="0" name="pending_quantity" data-count="pending" value="0"
+          <input type="number" min="0" name="pending_quantity" data-count="pending" value="{{ progress.pending_quantity }}"
                  style="text-align:center;font-size:24px;font-weight:760;border:none;background:transparent;color:inherit"></div>
       </div>
 
@@ -52,4 +67,175 @@
     </form>
   </div>
 </div>
+
+{# ---- Supervisor unlock ------------------------------------------------ #}
+<div class="lock-shade" data-lock-shade hidden>
+  <div class="lock-box" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-ico">{% icon "lock" 22 %}</div>
+    <h3 id="lockTitle">Supervisor Code</h3>
+    <p class="t-xs t-muted">
+      Leaving the Production Counter needs a 6-digit supervisor code.
+      Submitting the count leaves this screen without one.
+    </p>
+    <form data-lock-form autocomplete="off">
+      {% csrf_token %}
+      <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6"
+             name="code" data-lock-code class="input-lg lock-code"
+             placeholder="••••••" aria-label="Six digit supervisor code" required>
+      <div class="lock-err" data-lock-error role="alert" hidden></div>
+      <div class="row" style="gap:8px;margin-top:12px">
+        <button class="btn btn-block" type="button" data-lock-cancel>Stay</button>
+        <button class="btn btn-primary btn-block" type="submit" data-lock-submit>Unlock &amp; Leave</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+  .lock-banner {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--warn-bg); color: var(--warn-fg);
+    border: 1px solid currentColor; border-radius: var(--radius);
+    padding: 9px 13px; margin-bottom: 12px; font-size: 13px; font-weight: 600;
+  }
+  .lock-banner[hidden] { display: none; }
+  .lock-shade {
+    position: fixed; inset: 0; z-index: 90; display: grid; place-items: center;
+    background: rgba(7, 26, 46, .62); padding: 16px;
+  }
+  .lock-shade[hidden] { display: none; }
+  .lock-box {
+    background: #fff; border-radius: 14px; padding: 24px; width: 100%;
+    max-width: 360px; text-align: center; box-shadow: 0 18px 50px rgba(7, 26, 46, .35);
+  }
+  .lock-ico {
+    width: 46px; height: 46px; margin: 0 auto 10px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--warn-bg); color: var(--warn-fg);
+  }
+  .lock-box h3 { margin: 0 0 6px; }
+  .lock-code {
+    width: 100%; margin-top: 14px; text-align: center;
+    letter-spacing: .5em; font-size: 26px; font-weight: 700;
+  }
+  .lock-err {
+    margin-top: 8px; color: var(--bad-fg); font-size: 12.5px; font-weight: 600;
+  }
+  .lock-err[hidden] { display: none; }
+</style>
+<script>
+(function () {
+  "use strict";
+  var shade = document.querySelector("[data-lock-shade]");
+  var banner = document.querySelector("[data-lock-banner]");
+  var form = document.querySelector("[data-lock-form]");
+  var codeInput = document.querySelector("[data-lock-code]");
+  var errBox = document.querySelector("[data-lock-error]");
+  if (!shade || !form) { return; }
+
+  var locked = true;
+  var pending = null;            // what the operator tried to do
+  var counterForm = document.querySelector("[data-counter] form");
+
+  function openPrompt(action) {
+    pending = action;
+    errBox.hidden = true;
+    codeInput.value = "";
+    shade.hidden = false;
+    codeInput.focus();
+  }
+
+  function closePrompt() {
+    shade.hidden = true;
+    pending = null;
+  }
+
+  function release() {
+    locked = false;
+    if (banner) { banner.hidden = true; }
+    window.removeEventListener("beforeunload", warn);
+  }
+
+  // -- 1. in-app navigation ------------------------------------------------
+  document.addEventListener("click", function (ev) {
+    if (!locked) { return; }
+    var link = ev.target.closest("a[href]");
+    if (!link) { return; }
+    var href = link.getAttribute("href");
+    if (!href || href.charAt(0) === "#" || href.indexOf("javascript:") === 0) { return; }
+    ev.preventDefault();
+    openPrompt(function () { window.location.href = link.href; });
+  }, true);
+
+  // -- 2. the browser Back button -----------------------------------------
+  history.pushState(null, "", window.location.href);
+  window.addEventListener("popstate", function () {
+    if (!locked) { return; }
+    history.pushState(null, "", window.location.href);
+    openPrompt(function () { history.go(-2); });
+  });
+
+  // -- 3. closing or reloading the tab ------------------------------------
+  // The browser shows its own wording here; it cannot be suppressed, and a
+  // determined user can still close the tab. This is a deterrent, not a cage.
+  function warn(ev) {
+    if (!locked) { return; }
+    ev.preventDefault();
+    ev.returnValue = "";
+    return "";
+  }
+  window.addEventListener("beforeunload", warn);
+
+  // -- 4. submitting the count is the way out ------------------------------
+  if (counterForm) {
+    counterForm.addEventListener("submit", release);
+  }
+
+  // -- 5. the code itself is checked on the server -------------------------
+  document.querySelector("[data-lock-cancel]").addEventListener("click", closePrompt);
+
+  codeInput.addEventListener("input", function () {
+    codeInput.value = codeInput.value.replace(/\D/g, "").slice(0, 6);
+    errBox.hidden = true;
+  });
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var code = codeInput.value;
+    if (code.length !== 6) {
+      errBox.textContent = "Enter all six digits.";
+      errBox.hidden = false;
+      return;
+    }
+    var body = new FormData();
+    body.append("code", code);
+    body.append("context", "Production Counter {{ order.production_id|escapejs }}");
+    body.append("csrfmiddlewaretoken",
+                form.querySelector("[name=csrfmiddlewaretoken]").value);
+
+    fetch("{% url 'portal:op_unlock' %}", {
+      method: "POST", body: body, credentials: "same-origin",
+    }).then(function (res) {
+      return res.json().catch(function () { return { ok: false }; });
+    }).then(function (data) {
+      if (!data.ok) {
+        errBox.textContent = data.error || "Incorrect code.";
+        errBox.hidden = false;
+        codeInput.value = "";
+        codeInput.focus();
+        return;
+      }
+      var go = pending;
+      release();
+      closePrompt();
+      if (go) { go(); }
+    }).catch(function () {
+      errBox.textContent = "Could not reach the server. Try again.";
+      errBox.hidden = false;
+    });
+  });
+})();
+</script>
 {% endblock %}

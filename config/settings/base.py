@@ -258,8 +258,8 @@ SECURE_REFERRER_POLICY = "same-origin"
 # Upload hardening (enforced in apps.documents.validators)
 MAX_UPLOAD_SIZE_MB = config("MAX_UPLOAD_SIZE_MB", default=25, cast=int)
 ALLOWED_UPLOAD_EXTENSIONS = [
-    ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp",
-    ".xls", ".xlsx", ".csv", ".doc", ".docx", ".txt", ".dwg", ".dxf",
+    ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp",
+    ".xls", ".xlsx", ".xlsm", ".csv", ".doc", ".docx", ".txt", ".dwg", ".dxf",
 ]
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_SIZE_MB * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_SIZE_MB * 1024 * 1024
@@ -277,6 +277,14 @@ BRANDING = {
     "footer_note": "From Process to Progress",
     "strapline": "Manufacturing • Quality • Growth",
 }
+
+# --------------------------------------------------------------------------
+# Shop-floor kiosk lock
+# --------------------------------------------------------------------------
+#: Six-digit code a supervisor enters to release an operator from the
+#: Production Counter screen.  Placeholder until it is issued per supervisor -
+#: set OPERATOR_EXIT_CODE in the environment to change it without a deploy.
+OPERATOR_EXIT_CODE = config("OPERATOR_EXIT_CODE", default="123456")
 
 # --------------------------------------------------------------------------
 # Logging

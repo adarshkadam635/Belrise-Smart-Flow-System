@@ -26,6 +26,7 @@
       <thead><tr>
         <th class="num">Step</th><th>Process</th><th>Operation</th><th>Machine</th>
         <th class="num">Std. Time (min)</th><th>Required</th><th>Skip Allowed</th><th>Quality Gate</th>
+        {% if can_edit_master %}<th></th>{% endif %}
       </tr></thead>
       <tbody>
         {% for s in steps %}
@@ -38,9 +39,34 @@
           <td>{% if s.is_required %}{% badge "PASS" "Yes" %}{% else %}<span class="t-muted">No</span>{% endif %}</td>
           <td>{% if s.skip_allowed %}{% badge "PENDING" "Yes" %}{% else %}<span class="t-muted">No</span>{% endif %}</td>
           <td>{% if s.quality_gate %}{% badge "PASS" "Enforced" %}{% else %}<span class="t-muted">Off</span>{% endif %}</td>
+          {% if can_edit_master %}
+          <td class="row" style="gap:4px;justify-content:flex-end">
+            <form method="post" action="{% url 'portal:md_routing_action' %}">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="move_step">
+              <input type="hidden" name="step_id" value="{{ s.pk }}">
+              <input type="hidden" name="direction" value="up">
+              <button class="btn btn-sm" type="submit" title="Move up" {% if forloop.first %}disabled{% endif %}>{% icon "chevron-up" 13 %}</button>
+            </form>
+            <form method="post" action="{% url 'portal:md_routing_action' %}">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="move_step">
+              <input type="hidden" name="step_id" value="{{ s.pk }}">
+              <input type="hidden" name="direction" value="down">
+              <button class="btn btn-sm" type="submit" title="Move down" {% if forloop.last %}disabled{% endif %}>{% icon "chevron-down" 13 %}</button>
+            </form>
+            <form method="post" action="{% url 'portal:md_routing_action' %}"
+                  onsubmit="return confirm('Remove step {{ s.step_no }} - {{ s.process.name }}?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_step">
+              <input type="hidden" name="step_id" value="{{ s.pk }}">
+              <button class="btn btn-sm" type="submit" title="Remove step">{% icon "trash-2" 13 %}</button>
+            </form>
+          </td>
+          {% endif %}
         </tr>
         {% empty %}
-        <tr><td colspan="8"><div class="empty">No active routing for this product.</div></td></tr>
+        <tr><td colspan="{% if can_edit_master %}9{% else %}8{% endif %}"><div class="empty">No active routing for this product.</div></td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -49,4 +75,102 @@
     The routing sequence is enforced server-side: a step cannot start until every earlier required step is complete.
   </div>
 </div>
+
+{% if can_edit_master and product %}
+<div class="grid grid-2 mt-14">
+  <div class="card">
+    <div class="card-head">{% icon "plus" 16 %}<h3>Add Step to Flow</h3></div>
+    <div class="card-body">
+      {% if not routing %}
+        <div class="t-xs t-muted mb-14">
+          {{ product.name }} has no routing yet &mdash; adding the first step starts revision 01.
+        </div>
+      {% endif %}
+      <form method="post" action="{% url 'portal:md_routing_action' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_step">
+        <input type="hidden" name="product" value="{{ product.pk }}">
+        <div class="field"><label for="process">Process *</label>
+          <select id="process" name="process" required>
+            <option value="">-- Select Process --</option>
+            {% for pr in processes %}<option value="{{ pr.pk }}">{{ pr.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field"><label for="operation">Operation</label>
+          <select id="operation" name="operation">
+            <option value="">&ndash;</option>
+            {% for op in operations %}<option value="{{ op.pk }}" data-process="{{ op.process_id }}">{{ op.code }} &ndash; {{ op.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field"><label for="machine">Machine</label>
+          <select id="machine" name="machine">
+            <option value="">&ndash;</option>
+            {% for m in machines %}<option value="{{ m.pk }}" data-process="{{ m.process_id }}">{{ m.machine_id }} &ndash; {{ m.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field"><label for="standard_time_min">Std. Time (min)</label>
+          <input type="number" step="0.1" min="0" id="standard_time_min" name="standard_time_min" value="0">
+        </div>
+        <div class="field"><label class="row" style="font-weight:500;color:var(--ink-soft)">
+          <input type="checkbox" name="is_required" style="width:auto;height:auto" checked> Required step</label></div>
+        <div class="field"><label class="row" style="font-weight:500;color:var(--ink-soft)">
+          <input type="checkbox" name="skip_allowed" style="width:auto;height:auto"> Skip allowed</label></div>
+        <div class="field"><label class="row" style="font-weight:500;color:var(--ink-soft)">
+          <input type="checkbox" name="quality_gate" style="width:auto;height:auto" checked> Enforce quality gate</label></div>
+        <div class="row end">
+          <button class="btn btn-primary" type="submit">Add Step {% icon "arrow-right" 15 %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">{% icon "git-branch" 16 %}<h3>New Routing Revision</h3></div>
+    <div class="card-body">
+      <div class="t-xs t-muted mb-14">
+        Starting a new revision replaces this product's active routing. Production IDs
+        already created keep the process flow they were created with.
+      </div>
+      <form method="post" action="{% url 'portal:md_routing_action' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="new_revision">
+        <input type="hidden" name="product" value="{{ product.pk }}">
+        <div class="field"><label for="revision">Revision *</label>
+          <input type="text" id="revision" name="revision" required maxlength="10" value="{{ next_revision }}">
+        </div>
+        <div class="field"><label for="effective_date">Effective Date</label>
+          <input type="date" id="effective_date" name="effective_date" value="{% now 'Y-m-d' %}">
+        </div>
+        <div class="field"><label for="remarks">Remarks</label>
+          <input type="text" id="remarks" name="remarks" maxlength="200">
+        </div>
+        <div class="row end">
+          <button class="btn btn-primary" type="submit">Create Revision {% icon "arrow-right" 15 %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  // Narrow Operation / Machine choices to the process picked above, so the
+  // flow an admin builds stays internally consistent.
+  (function () {
+    var processSel = document.getElementById("process");
+    if (!processSel) return;
+    var narrow = function (selectEl) {
+      var options = selectEl.querySelectorAll("option[data-process]");
+      var chosen = processSel.value;
+      options.forEach(function (opt) {
+        opt.hidden = chosen && opt.getAttribute("data-process") !== chosen;
+      });
+    };
+    processSel.addEventListener("change", function () {
+      narrow(document.getElementById("operation"));
+      narrow(document.getElementById("machine"));
+    });
+  })();
+</script>
 {% endblock %}

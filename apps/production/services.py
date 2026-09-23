@@ -82,7 +82,14 @@ def create_production_order(
     )
 
     if routing:
+        # A routing may list a process more than once - Painting carries one
+        # step per coating line, for instance - but the shop floor tracks one
+        # queue row per process, so the first step of each process wins.
+        seen = set()
         for step in routing.steps.select_related("process", "machine").order_by("step_no"):
+            if step.process_id in seen:
+                continue
+            seen.add(step.process_id)
             ProductionProcess.objects.create(
                 production_order=order,
                 process=step.process,
@@ -146,6 +153,43 @@ def sync_order_components(order: ProductionOrder) -> None:
         elif pc.required_quantity != required:
             pc.required_quantity = required
             pc.save(update_fields=["required_quantity", "updated_at"])
+
+    sync_order_processes(order)
+
+
+def sync_order_processes(order: ProductionOrder) -> None:
+    """
+    Add process rows for routing steps created after the Production ID was.
+
+    A process routed later - Painting, once a coating line is picked at
+    registration - has to reach the operator without reissuing the order.
+    Steps are only ever added: work already recorded is never removed.
+    """
+    routing = order.routing
+    if routing is None:
+        # The order was raised before the product had any routing at all.
+        routing = order.product.active_routing
+        if routing is None:
+            return
+        order.routing = routing
+        order.save(update_fields=["routing", "updated_at"])
+
+    # One row per process, whichever step introduced it (see above).
+    covered = {pp.process_id for pp in order.processes.all()}
+    for step in routing.steps.select_related("process", "machine").order_by("step_no"):
+        if step.process_id in covered:
+            continue
+        covered.add(step.process_id)
+        ProductionProcess.objects.create(
+            production_order=order,
+            process=step.process,
+            routing_step=step,
+            sequence=step.step_no,
+            queue_sequence=step.step_no,
+            machine=step.machine,
+            status=ProcessStatus.NOT_STARTED,
+            pending_quantity=order.pending_quantity or order.target_quantity,
+        )
 
 
 # ==========================================================================
