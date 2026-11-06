@@ -4,6 +4,15 @@
 
 **Enterprise Resource Planning + QMS + PMS**
 
+## Production administrator login
+
+- Login: https://enterpriseone-erp-qms-pms.vercel.app/login/
+- User ID: `ADMIN-001`
+- Password: `REDACTED`
+
+These credentials grant administrator access to the live application.
+
+
 Production runs on Vercel with Neon PostgreSQL and private Vercel Blob uploads.
 See [Vercel deployment](docs/VERCEL.md) for configuration and release instructions.
 
