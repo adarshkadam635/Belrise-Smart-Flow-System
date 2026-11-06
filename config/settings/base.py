@@ -104,7 +104,15 @@ TEMPLATES = [
 # --------------------------------------------------------------------------
 # Database  (PostgreSQL is the production target)
 # --------------------------------------------------------------------------
-if config("USE_SQLITE", default=False, cast=bool):
+if config("DATABASE_URL", default=""):
+    import dj_database_url
+
+    DATABASES = {"default": dj_database_url.parse(
+        config("DATABASE_URL"), conn_max_age=0, conn_health_checks=True,
+        ssl_require=True,
+    )}
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+elif config("USE_SQLITE", default=False, cast=bool):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -271,9 +279,9 @@ CORS_ALLOWED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="http://localhost:
 # Branding (surfaced to every template via apps.core.context_processors)
 # --------------------------------------------------------------------------
 BRANDING = {
-    "company": "BELRISE INDUSTRIES",
-    "product": "BELRISE SMART FLOW",
-    "tagline": "Integrated Manufacturing & Quality Management System",
+    "company": "EnterpriseOne",
+    "product": "EnterpriseOne",
+    "tagline": "Enterprise Resource Planning + QMS + PMS",
     "footer_note": "From Process to Progress",
     "strapline": "Manufacturing • Quality • Growth",
 }

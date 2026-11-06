@@ -1,6 +1,11 @@
-# BELRISE SMART FLOW
+[Live application — EnterpriseOne](https://enterpriseone-erp-qms-pms.vercel.app/)
 
-**BELRISE INDUSTRIES** — Integrated Manufacturing + Quality + Traceability Management System
+# EnterpriseOne
+
+**Enterprise Resource Planning + QMS + PMS**
+
+Production runs on Vercel with Neon PostgreSQL and private Vercel Blob uploads.
+See [Vercel deployment](docs/VERCEL.md) for configuration and release instructions.
 
 A production-ready Django/PostgreSQL MES/QMS for Belrise Industries. It replaces the
 browser-`localStorage` prototype with a real backend: every

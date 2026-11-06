@@ -133,11 +133,11 @@ def pdf_response(filename: str, title: str, headers: list[str], rows,
     doc = SimpleDocTemplate(
         buffer, pagesize=landscape(A4),
         leftMargin=14 * mm, rightMargin=14 * mm, topMargin=14 * mm, bottomMargin=14 * mm,
-        title=title, author="BUDVE SmartFlow",
+        title=title, author="EnterpriseOne",
     )
     styles = getSampleStyleSheet()
     story = [
-        Paragraph("<b>BELRISE INDUSTRIES</b> &nbsp;|&nbsp; BUDVE SmartFlow", styles["Normal"]),
+        Paragraph("<b>EnterpriseOne</b> &nbsp;|&nbsp; Enterprise Resource Planning + QMS + PMS", styles["Normal"]),
         Spacer(1, 4 * mm),
         Paragraph(f"<b>{title}</b>", styles["Heading2"]),
     ]

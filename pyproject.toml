@@ -1,0 +1,33 @@
+[project]
+name = "enterpriseone"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "Django==5.2.17",
+  "djangorestframework==3.18.2",
+  "djangorestframework-simplejwt==5.5.1",
+  "django-filter==24.3",
+  "django-cors-headers==4.4.0",
+  "psycopg2-binary==2.9.9",
+  "python-decouple==3.8",
+  "Pillow==13.0.0",
+  "openpyxl==3.1.5",
+  "xlrd==2.0.1",
+  "reportlab==4.2.5",
+  "qrcode==7.4.2",
+  "python-barcode==0.15.1",
+  "celery==5.4.0",
+  "redis==5.0.8",
+  "channels==4.1.0",
+  "channels-redis==4.2.0",
+  "whitenoise==6.7.0",
+  "gunicorn==23.0.0",
+  "uvicorn==0.30.6",
+  "boto3==1.35.24",
+  "django-storages==1.14.4",
+  "dj-database-url==3.1.2",
+  "vercel-blob==0.5.1",
+]
+
+[tool.vercel]
+entrypoint = "config.wsgi:application"

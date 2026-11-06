@@ -8,3 +8,9 @@ staticfiles/
 htmlcov/
 .pytest_cache/
 node_modules/
+
+.vercel
+.env*
+!.env.example
+.venv/
+previews/

@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Operator Login &middot; {{ BRANDING.product }}</title>
 <link rel="stylesheet" href="{% static 'css/budve.css' %}">
-<link rel="icon" type="image/png" href="{% static 'img/logo.png' %}">
+<link rel="icon" type="image/svg+xml" href="{% static 'img/enterpriseone-mark.svg' %}">
 </head>
 <body>
 <div class="op-shell">
   <nav class="op-side">
-    <div class="op-brand"><img src="{% static 'img/logo.png' %}" alt="Belrise Industries"></div>
+    <div class="op-brand">{% include "partials/_brand.html" %}</div>
     <span class="op-nav active">{% icon "home" 16 %} Home</span>
   </nav>
 
@@ -19,11 +19,7 @@
       <div class="auth-panel">
         <div class="auth-card">
           <div class="auth-brand">
-            <img class="auth-logo" src="{% static 'img/logo.png' %}" alt="Belrise Industries">
-            <div>
-              <div style="font-weight:700;font-size:13.5px;letter-spacing:.06em">BELRISE INDUSTRIES</div>
-              <div style="font-size:11px;color:var(--muted)">{{ BRANDING.product }}</div>
-            </div>
+            {% include "partials/_brand.html" %}
           </div>
 
           <h1>Operator Login</h1>

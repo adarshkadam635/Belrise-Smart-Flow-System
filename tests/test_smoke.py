@@ -179,7 +179,7 @@ class SeededPortalSmokeTests(TestCase):
         from django.template.loader import render_to_string
 
         for template in ("errors/403.html", "errors/404.html", "errors/500.html"):
-            self.assertIn("BELRISE SMART FLOW", render_to_string(template))
+            self.assertIn("EnterpriseOne", render_to_string(template))
 
     # -- Exports -------------------------------------------------------
     def test_exports_produce_files(self):

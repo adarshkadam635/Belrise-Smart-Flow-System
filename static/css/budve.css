@@ -1,5 +1,5 @@
 /* =========================================================================
-  BELRISE SMART FLOW - BELRISE INDUSTRIES
+  EnterpriseOne - Enterprise Resource Planning + QMS + PMS
    Industrial MES/QMS design system.
    ========================================================================= */
 
@@ -752,3 +752,20 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   body { background: #fff; }
   .card { box-shadow: none; }
 }
+
+/* Shared EnterpriseOne identity across light and dark surfaces. */
+.enterprise-brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--ink); }
+.enterprise-mark { width: 40px; height: 40px; flex: 0 0 40px; }
+.enterprise-wordmark { min-width: 0; }
+.enterprise-name { font-size: 23px; line-height: 1.15; font-weight: 750; letter-spacing: -.8px; white-space: nowrap; }
+.enterprise-name span { color: var(--green-700); }
+.enterprise-descriptor { margin-top: 5px; font-size: 11px; line-height: 1.45; letter-spacing: 0; color: var(--muted); }
+.sidebar .enterprise-brand, .op-side .enterprise-brand { color: #fff; }
+.sidebar .enterprise-name span, .op-side .enterprise-name span { color: #7DD3A8; }
+.sidebar .enterprise-descriptor, .op-side .enterprise-descriptor { color: #CBD5E1; }
+.sidebar .enterprise-name { font-size: 21px; }
+.sidebar .enterprise-mark { width: 34px; height: 34px; flex-basis: 34px; }
+.op-side .enterprise-brand { flex-direction: column; align-items: flex-start; gap: 8px; }
+.op-side .enterprise-name { font-size: 15px; letter-spacing: -.5px; }
+.op-side .enterprise-descriptor { font-size: 10px; }
+.auth-aside .small { max-width: 340px; line-height: 1.8; letter-spacing: .08em; }

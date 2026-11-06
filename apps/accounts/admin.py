@@ -56,6 +56,6 @@ class LoginAuditAdmin(admin.ModelAdmin):
     search_fields = ("employee_id",)
 
 
-admin.site.site_header = "BUDVE SmartFlow Administration"
-admin.site.site_title = "BUDVE SmartFlow"
-admin.site.index_title = "BELRISE INDUSTRIES"
+admin.site.site_header = "EnterpriseOne Administration"
+admin.site.site_title = "EnterpriseOne"
+admin.site.index_title = "EnterpriseOne"

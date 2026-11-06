@@ -29,7 +29,7 @@ def notify_users(users, *, event: str, title: str, message: str = "", url: str =
         if recipients:
             try:
                 send_mail(
-                    subject=f"[BUDVE SmartFlow] {title}",
+                    subject=f"[EnterpriseOne] {title}",
                     message=message or title,
                     from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=recipients,

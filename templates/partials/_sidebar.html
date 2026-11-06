@@ -1,11 +1,11 @@
 {% load static icons %}
 <aside class="sidebar">
   <div class="brand">
-    <img class="brand-logo" src="{% static 'img/logo.png' %}" alt="Belrise Industries">
+    {% include "partials/_brand.html" %}
   </div>
   <div class="sidebar-visual" aria-hidden="true">
     <img src="{% static 'img/Nav.jpg' %}" alt="">
-    <div class="sidebar-visual-label">SMART FLOW</div>
+    <div class="sidebar-visual-label">ERP + QMS + PMS</div>
   </div>
   {% if workspace_sidebar_title %}
     <div class="workspace-label">{{ workspace_sidebar_title }}</div>

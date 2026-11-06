@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Operator{% endblock %} &middot; {{ BRANDING.product }}</title>
 <link rel="stylesheet" href="{% static 'css/budve.css' %}">
-<link rel="icon" type="image/png" href="{% static 'img/logo.png' %}">
+<link rel="icon" type="image/svg+xml" href="{% static 'img/enterpriseone-mark.svg' %}">
 </head>
 <body>
 <div class="op-shell">
   <nav class="op-side">
-    <div class="op-brand"><img src="{% static 'img/logo.png' %}" alt="Belrise Industries"></div>
+    <div class="op-brand">{% include "partials/_brand.html" %}</div>
     {% for label, name, ico, kw in op_nav %}
       {% if kw %}
         <a class="op-nav {% if request.resolver_match.url_name == name and request.resolver_match.kwargs.doc_type == kw.doc_type %}active{% endif %}"

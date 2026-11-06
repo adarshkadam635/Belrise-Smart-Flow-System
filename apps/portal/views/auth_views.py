@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from apps.core.constants import ProcessCode, RoleCode
 from apps.core.permissions import has_role, is_operator, is_super_admin, sub_admin_processes
@@ -54,6 +55,10 @@ def login_view(request):
         else:
             login(request, user)
             nxt = request.GET.get("next")
+            if not url_has_allowed_host_and_scheme(
+                nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+            ):
+                nxt = None
             return redirect(nxt or _landing_url(user))
 
     return render(request, "auth/login.html", {

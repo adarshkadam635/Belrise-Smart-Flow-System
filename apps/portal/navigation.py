@@ -1,7 +1,7 @@
 """
 Information architecture for every portal.
 
-The sidebars below reproduce the BUDVE SmartFlow reference screens exactly.
+The sidebars below reproduce the EnterpriseOne reference screens exactly.
 Process names ("Bending Production", "Bending Quality", "Bending Reports") are
 generated from the ``Process`` master record so each Sub Admin workspace keeps
 its own terminology rather than a generic label.
@@ -292,7 +292,7 @@ def workspace_context(request) -> dict:
         footer_tagline = (process.footer_tagline if process
                           else "Delivering Quality. Driving Tomorrow.")
     elif kind == "operator":
-        sidebar_title = "BUDVE SmartFlow"
+        sidebar_title = "EnterpriseOne"
         role_label = "Operator"
         footer_tagline = ""
     else:
