@@ -4,13 +4,59 @@ from __future__ import annotations
 import time
 
 from django.conf import settings
-from django.contrib.auth import logout
+from django.contrib.auth import login, logout
 from django.contrib.sessions.backends.base import UpdateError
 from django.contrib.sessions.exceptions import SessionInterrupted
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.shortcuts import redirect
 from django.utils.cache import patch_vary_headers
 from django.utils.http import http_date
+
+
+class AutoLoginMiddleware:
+    """
+    Sign-in is disabled: every request is auto-authenticated as a standing
+    Super Admin account so the app is usable without a login step.
+    """
+
+    AUTO_EMPLOYEE_ID = "AUTO-ADMIN"
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self._user_id = None
+
+    def __call__(self, request):
+        if not request.user.is_authenticated:
+            user = self._get_auto_user()
+            if user is not None:
+                login(request, user)
+                request.user = user
+        return self.get_response(request)
+
+    def _get_auto_user(self):
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        if self._user_id is not None:
+            try:
+                return User.objects.get(pk=self._user_id)
+            except User.DoesNotExist:
+                self._user_id = None
+        user, created = User.objects.get_or_create(
+            employee_id=self.AUTO_EMPLOYEE_ID,
+            defaults={
+                "first_name": "Auto",
+                "last_name": "Admin",
+                "is_staff": True,
+                "is_superuser": True,
+                "is_active": True,
+            },
+        )
+        if created:
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
+        self._user_id = user.pk
+        return user
 
 
 class ScopedSessionMiddleware(SessionMiddleware):
