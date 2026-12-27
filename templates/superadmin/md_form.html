@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% load icons %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+{% include "partials/_crumbs.html" %}
+<div class="page-head"><div class="page-title">{{ page_title }}</div></div>
+<div class="card" style="max-width:760px">
+  <div class="card-body">
+    {% for e in form.non_field_errors %}<div class="alert alert-error">{{ e }}</div>{% endfor %}
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="grid grid-2">
+        {% for f in form %}
+        <div class="field">
+          {% if f.widget_type == "checkbox" %}
+            <label>{{ f }} {{ f.label }}</label>
+          {% else %}
+            <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} *{% endif %}</label>{{ f }}
+          {% endif %}
+          {% if f.help_text %}<div class="help">{{ f.help_text }}</div>{% endif %}
+          {% for e in f.errors %}<div class="err">{{ e }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="row end"><a class="btn" href="{{ back }}">Cancel</a>
+        <button class="btn btn-primary" type="submit">{% icon "check" 14 %} Save</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

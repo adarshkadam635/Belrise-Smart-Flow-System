@@ -55,7 +55,7 @@
   <div class="table-wrap">
     <table class="data">
       <thead><tr><th></th><th>Part Number</th><th>Name</th><th class="num">Qty/Assy</th><th>Dimensions</th>
-        <th>Material</th><th>Assigned Process</th><th>Assigned Operation</th><th>Status</th></tr></thead>
+        <th>Material</th><th>Assigned Process</th><th>Assigned Operation</th><th>Status</th><th></th></tr></thead>
       <tbody>{% for c in product.components.all %}
         <tr>
           <td>{% if c.image %}<img class="thumb" src="{{ c.image.url }}" alt="">{% else %}<div class="thumb"></div>{% endif %}</td>
@@ -66,7 +66,7 @@
           <td>{% badge c.status_label %}</td>
           {% if can_edit_master %}<td><a class="btn btn-sm" href="{% url 'portal:md_component_edit' c.pk %}">{% icon "edit" 13 %}</a></td>{% endif %}
         </tr>
-      {% empty %}<tr><td colspan="9"><div class="empty">No components defined.</div></td></tr>{% endfor %}</tbody>
+      {% empty %}<tr><td colspan="10"><div class="empty">No components defined.</div></td></tr>{% endfor %}</tbody>
     </table>
   </div>
 </div>

@@ -497,6 +497,8 @@ def md_component_detail(request, pk):
         "component_ops": component.component_operations.select_related(
             "process", "operation", "machine"
         ).order_by("sequence"),
+        "checksheet": component.quality_parameters.filter(is_checksheet=True)
+            .select_related("operation").order_by("sequence", "id"),
         "doc_types": [(t.value, t.label) for t in COMPONENT_DOC_TYPES],
         "can_manage_docs": _can_manage_documents(request.user),
         "can_edit_master": _can_edit_master(request.user),
@@ -656,6 +658,33 @@ def md_component_document(request, pk):
                  user=request.user, request=request, reason=f"{label} added to component")
     messages.success(request, f"{label} added to {component.part_number}.")
     return back
+
+
+@role_required(*MASTER_WRITE_ROLES)
+def md_checksheet_add(request, pk):
+    """Add a checksheet row (quality parameter) to a component / sub-part."""
+    from apps.audit.services import record_audit
+    from apps.portal.forms import ChecksheetForm
+
+    component = get_object_or_404(ProductComponent.objects.select_related("product"), pk=pk)
+    back = url("md_component_detail", pk)
+    form = ChecksheetForm(request.POST or None)
+    title = f"Add Checksheet Row to {component.part_number}"
+    if request.method == "POST" and form.is_valid():
+        row = form.save(commit=False)
+        row.component, row.product, row.is_checksheet = component, component.product, True
+        row.process = component.primary_process
+        row.save()
+        record_audit(action=AuditAction.CREATE, module="Master Data", obj=row,
+                     user=request.user, request=request, reason="Checksheet row added")
+        messages.success(request, f"Checksheet row added to {component.part_number}.")
+        return redirect(back)
+    return render(request, "superadmin/md_form.html", {
+        "form": form, "back": back, "page_title": title,
+        "crumbs": crumbs(("Master Data", url("md_products")),
+                         ("Components", url("md_components")),
+                         (component.part_number, back), (title, None)),
+    })
 
 
 @admin_required

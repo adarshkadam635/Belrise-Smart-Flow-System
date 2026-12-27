@@ -49,7 +49,22 @@
 </div>
 
 <div class="card mb-14">
-  <div class="card-head">{% icon "file-text" 16 %}<h3>Documents &amp; Checksheets</h3></div>
+  <div class="card-head">{% icon "clipboard-list" 16 %}<h3>Checksheet</h3>
+    {% if can_edit_master %}<a class="btn btn-sm" style="margin-left:auto" href="{% url 'portal:md_checksheet_add' component.pk %}">{% icon "plus" 14 %} Add Row</a>{% endif %}</div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>#</th><th>Parameter</th><th>Specification</th><th>Limits</th><th>UOM</th><th>Operation</th><th>Critical</th></tr></thead>
+      <tbody>{% for q in checksheet %}
+        <tr><td>{{ q.sequence }}</td><td>{{ q.name }}</td><td>{{ q.specification|dash }}</td>
+          <td class="mono">{{ q.limits_label }}</td><td>{{ q.uom|dash }}</td>
+          <td>{{ q.operation.name|default:"&ndash;" }}</td><td>{% if q.is_critical %}Yes{% else %}&ndash;{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="7"><div class="empty">No checksheet rows yet.</div></td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mb-14">
+  <div class="card-head">{% icon "file-text" 16 %}<h3>Documents</h3></div>
   <div class="table-wrap">
     <table class="data">
       <thead><tr><th>Document ID</th><th>Title</th><th>Type</th><th>Rev</th><th>Status</th>{% if can_manage_docs %}<th></th>{% endif %}</tr></thead>

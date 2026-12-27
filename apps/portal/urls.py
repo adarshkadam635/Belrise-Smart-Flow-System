@@ -62,6 +62,8 @@ urlpatterns = [
     path("admin-portal/master-data/components/new/", sa.md_component_form, name="md_component_create"),
     path("admin-portal/master-data/components/<int:pk>/edit/", sa.md_component_form, name="md_component_edit"),
     path("admin-portal/master-data/components/<int:pk>/documents/", sa.md_component_document, name="md_component_document"),
+    path("admin-portal/master-data/components/<int:pk>/checksheet/add/", sa.md_checksheet_add,
+         name="md_checksheet_add"),
     path("admin-portal/master-data/components/<int:pk>/", sa.md_component_detail, name="md_component_detail"),
     path("admin-portal/master-data/raw-materials/", sa.md_raw_materials, name="md_raw_materials"),
     path("admin-portal/master-data/machines/", sa.md_machines, name="md_machines"),
